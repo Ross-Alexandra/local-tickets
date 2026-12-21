@@ -641,6 +641,20 @@ Once stable, the preferred default may become:
 Embedded repositories should remain supported because the CLI's root discovery
 does not depend on its installation method.
 
+### Licensing
+
+The Local Tickets implementation is source-available under the Sustainable Use
+License 1.0 (`SUL-1.0`). Personal, noncommercial, and internal business use is
+permitted, including using Local Tickets as development tooling for commercial
+software. Commercial redistribution, resale, white-label distribution, or
+offering the tool as a product requires separate permission from the licensor.
+
+The canonical license text lives in `LICENSE.md`. Package metadata must declare
+`SUL-1.0`, and every published artifact must include the license. Licensing and
+copyright notices must remain intact. User-authored tickets, projects, and other
+work-product output are not part of the Local Tickets implementation merely
+because the CLI created or modified them.
+
 ## 17. Agent behavior
 
 `work/AGENTS.md` should tell agents to:
@@ -791,6 +805,7 @@ The first useful release is complete when:
 - The complete workflow is covered by Jest tests.
 - Strict type-checking, ESLint, Jest, compilation, and the emitted Node executable
   pass in CI.
+- Package metadata declares `SUL-1.0`, and packed artifacts contain `LICENSE.md`.
 
 ## 21. Decision summary
 
@@ -814,5 +829,7 @@ The proposal adopts:
 - A distribution-independent CLI architecture.
 - Strict TypeScript source compiled to dependency-free Node ESM JavaScript.
 - Flat-config ESLint and TypeScript-aware Jest testing as development tooling.
+- Sustainable Use License 1.0 (`SUL-1.0`) for the implementation and published
+  artifacts.
 - An embedded submodule as the recommended initial installation, with package or
   binary distribution left open for later.

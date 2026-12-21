@@ -21,6 +21,7 @@ and release foundations needed by the domain-specific projects.
 
 - The strict TypeScript CLI, build, type-check, ESLint, and Jest harnesses are
   stable.
+- Package metadata and distributable artifacts apply `SUL-1.0` consistently.
 - Workspace configuration and root discovery work from supported installations.
 - Embedded and external installations target the intended parent repository.
 - The first versioned package passes the complete RFC acceptance suite.

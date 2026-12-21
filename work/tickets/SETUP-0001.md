@@ -18,7 +18,8 @@ reorganizing the project.
 
 ## Scope
 
-- Add package metadata with the supported Node version and executable mapping.
+- Add package metadata with the supported Node version, executable mapping, and
+  `SUL-1.0` license identifier.
 - Add TypeScript, Node type definitions, ESLint, `typescript-eslint`, Jest,
   `ts-jest`, `@jest/globals`, and Jest lint support as pinned development
   dependencies.
@@ -45,6 +46,7 @@ reorganizing the project.
   help without a TypeScript runtime loader.
 - Unknown commands and malformed global options fail with a non-zero exit code.
 - Runtime behavior has no third-party package dependencies.
+- Package metadata identifies the repository license as `SUL-1.0`.
 - Strict type-checking passes with `noUncheckedIndexedAccess` and
   `exactOptionalPropertyTypes` enabled.
 - ESLint covers production, test, configuration, and repository script sources;

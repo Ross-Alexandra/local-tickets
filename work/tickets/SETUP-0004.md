@@ -27,6 +27,8 @@ a native-binary distribution channel.
 - Document installation, configuration, ticket format, commands, JSON schemas,
   embedded use, and upgrade expectations.
 - Define semantic versioning and publishable package metadata.
+- Verify package metadata declares `SUL-1.0` and every distributable artifact
+  contains the canonical `LICENSE.md`.
 - Publish compiled JavaScript and the executable mapping without requiring a
   TypeScript loader or compiler at runtime.
 - Add CI coverage for strict type-checking, ESLint, Jest, compilation, supported
@@ -47,5 +49,6 @@ a native-binary distribution channel.
 - The packed package contains the required emitted JavaScript and source maps,
   excludes development-only TypeScript inputs where appropriate, and runs in a
   clean Node 22 environment.
+- The packed package contains `LICENSE.md`, and its metadata reports `SUL-1.0`.
 - Every acceptance criterion in the RFC is either demonstrated or linked to a
   clearly identified follow-up decision.
