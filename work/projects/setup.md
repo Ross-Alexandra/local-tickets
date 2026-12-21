@@ -1,0 +1,26 @@
+<!-- local-tickets-project
+{
+  "id": "setup",
+  "status": "active",
+  "priorityAdjustment": 0,
+  "identifiers": {
+    "strategy": "sequential",
+    "prefix": "SETUP",
+    "padding": 4
+  },
+  "createdAt": "2026-12-21T18:00:00Z"
+}
+-->
+
+# Set up Local Tickets
+
+Establish the executable codebase, workspace discovery, embedded installation,
+and release foundations needed by the domain-specific projects.
+
+## Completion criteria
+
+- The strict TypeScript CLI, build, type-check, ESLint, and Jest harnesses are
+  stable.
+- Workspace configuration and root discovery work from supported installations.
+- Embedded and external installations target the intended parent repository.
+- The first versioned package passes the complete RFC acceptance suite.

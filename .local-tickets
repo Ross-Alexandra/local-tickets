@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "directory": "work",
+  "retention": {
+    "tickets": {
+      "strategy": "preserve"
+    },
+    "projects": {
+      "strategy": "preserve"
+    }
+  }
+}
