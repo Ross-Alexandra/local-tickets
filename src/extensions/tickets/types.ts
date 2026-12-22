@@ -24,3 +24,16 @@ export interface ProjectTicket extends Ticket {
   readonly priorityAdjustment: number;
   readonly effectivePriority: number;
 }
+
+/** Workflow status as analyzed against the workspace's dependencies. */
+export type TicketReadiness =
+  | { readonly state: 'ready' | 'doing' | 'done' | 'cancelled' }
+  | { readonly state: 'blocked'; readonly unsatisfiedDependencies: readonly string[] };
+
+/** Validated tickets, both dependency directions, and the readiness of each ticket. */
+export interface TicketGraph {
+  readonly byId: ReadonlyMap<string, ProjectTicket>;
+  readonly blockedBy: ReadonlyMap<string, readonly string[]>;
+  readonly blocks: ReadonlyMap<string, readonly string[]>;
+  readonly readiness: ReadonlyMap<string, TicketReadiness>;
+}

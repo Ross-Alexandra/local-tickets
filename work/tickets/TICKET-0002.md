@@ -3,7 +3,7 @@
   "id": "TICKET-0002",
   "title": "Build dependency validation and readiness analysis",
   "project": "tickets",
-  "status": "open",
+  "status": "done",
   "priority": 0,
   "blockedBy": ["TICKET-0001", "PROJECT-0002"],
   "createdAt": "2026-12-20T20:00:04Z"
