@@ -1,6 +1,7 @@
 <!-- local-tickets
 {
   "id": "TICKET-0007",
+  "title": "Implement dependency graph output",
   "project": "tickets",
   "status": "open",
   "priority": 2,
@@ -16,8 +17,8 @@ automation.
 
 ## Scope
 
-- Implement `graph` with Mermaid as its default format.
-- Implement `graph --format mermaid` and `graph --format json`.
+- Implement `ticket graph` with Mermaid as its default format.
+- Implement `ticket graph --format mermaid` and `ticket graph --format json`.
 - Render edges from blocking ticket to dependent ticket.
 - Visually distinguish ready, blocked, doing, done, and cancelled tickets.
 - Identify project membership and expose base and effective priorities.

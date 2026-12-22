@@ -1,6 +1,7 @@
 <!-- local-tickets
 {
   "id": "PROJECT-0001",
+  "title": "Implement project document parsing and storage",
   "project": "projects",
   "status": "open",
   "priority": 0,

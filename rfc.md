@@ -166,7 +166,7 @@ work/lt
 Direct invocation from an embedded checkout remains possible:
 
 ```sh
-path/to/local-tickets/bin/local-tickets --root . next
+path/to/local-tickets/bin/local-tickets --root . ticket next
 ```
 
 ## 7. Project format and lifecycle
@@ -236,6 +236,7 @@ comment:
 <!-- local-tickets
 {
   "id": "CORE-0002",
+  "title": "Add document autosave",
   "project": "core",
   "status": "open",
   "priority": 1,
@@ -260,13 +261,18 @@ to parse without a YAML dependency.
 ### Required metadata
 
 - `id`: Stable, workspace-unique identifier.
+- `title`: Nonblank string used as the ticket title by the CLI.
 - `project`: Configured project ID which owns the ticket.
 - `status`: Current workflow state.
 - `priority`: Non-negative integer; lower values are more important.
 - `blockedBy`: Array of ticket IDs.
 - `createdAt`: ISO 8601 timestamp.
 
-The first Markdown heading is the ticket title. It is not duplicated in the JSON.
+`ticket add` writes the supplied title to metadata and uses it for the initial
+Markdown heading. The CLI always reads the metadata title. If a manual edit
+makes the two differ, rendered Markdown displays the body’s heading and the CLI
+displays the metadata title. When renaming a ticket manually, edit both places
+if you want them to match. The body can omit the heading.
 
 ### Statuses
 
@@ -387,7 +393,7 @@ priority; a negative adjustment promotes it. Human and JSON output must expose
 the base priority, project adjustment, and effective priority so selection never
 appears mysterious.
 
-`next` selects among ready, `open` tickets using:
+`ticket next` selects among ready, `open` tickets using:
 
 1. Lowest effective priority.
 2. Oldest `createdAt`.
@@ -395,32 +401,42 @@ appears mysterious.
 
 This makes selection deterministic.
 
-Tickets with status `doing` are not returned by `next`. They can be shown
-separately through `list --doing` or a future `current` command.
+Tickets with status `doing` are not returned by `ticket next`. They can be shown
+separately through `ticket list --doing` or a future `ticket current` command.
 
 ## 12. CLI proposal
 
 Invoking the CLI without a command or with `--help` lists registered commands
-and their descriptions. `<command> --help` shows usage for that command.
-Use `version` to print the installed version. `--version` remains an alias.
+and their descriptions. `ticket` groups ticket operations and `project` groups
+project operations. `init` initializes a workspace, `validate` checks the
+workspace, and `clean` reconciles pending ticket and project retention. These
+commands are top-level, along with `help` and `version`. `--version` is an alias
+for `version`.
+
+`<command> --help` shows help for that command. For example,
+`./work/lt ticket --help` lists ticket subcommands, while
+`./work/lt ticket next --help` shows usage and options for ticket selection.
+Project commands follow the same help convention.
 
 Core commands:
 
 ```sh
 ./work/lt init
-./work/lt add "Add document autosave" --project core
-./work/lt show CORE-0002
-./work/lt list
-./work/lt next
-./work/lt start CORE-0002
-./work/lt done CORE-0002
-./work/lt cancel CORE-0002
-./work/lt reopen CORE-0002
-./work/lt priority CORE-0002 1
-./work/lt block CORE-0002 --on CORE-0001
-./work/lt unblock CORE-0002 --from CORE-0001
-./work/lt graph
 ./work/lt validate
+./work/lt clean
+
+./work/lt ticket add "Add document autosave" --project core
+./work/lt ticket show CORE-0002
+./work/lt ticket list
+./work/lt ticket next
+./work/lt ticket start CORE-0002
+./work/lt ticket done CORE-0002
+./work/lt ticket cancel CORE-0002
+./work/lt ticket reopen CORE-0002
+./work/lt ticket priority CORE-0002 1
+./work/lt ticket block CORE-0002 --on CORE-0001
+./work/lt ticket unblock CORE-0002 --from CORE-0001
+./work/lt ticket graph
 
 ./work/lt project add core
 ./work/lt project show core
@@ -433,28 +449,29 @@ Core commands:
 Useful filters:
 
 ```sh
-./work/lt list --ready
-./work/lt list --blocked
-./work/lt list --doing
-./work/lt list --status done
-./work/lt list --project core
-./work/lt next --project experiments
+./work/lt ticket list --ready
+./work/lt ticket list --blocked
+./work/lt ticket list --doing
+./work/lt ticket list --status done
+./work/lt ticket list --project core
+./work/lt ticket next --project experiments
 ./work/lt project list --planned
 ./work/lt project list --closed
 ./work/lt project list --all
-./work/lt list --json
-./work/lt next --json
+./work/lt ticket list --json
+./work/lt ticket next --json
 ```
 
-`--project` filters read commands to the selected project. Without it, read
-commands consider all projects. On `add`, an omitted project resolves through the
-single-project or explicit-default rules; otherwise it is an error.
+On `ticket list` and `ticket next`, `--project` filters results to the selected
+project. Both commands consider all projects by default. On `ticket add`, an
+omitted project resolves through the single-project or explicit-default rules.
+If neither rule supplies a project, the caller must pass `--project`.
 
 Machine-readable output is important for agents and future integrations.
 
 ## 13. Graph output
 
-`graph` should initially emit Mermaid:
+`ticket graph` should initially emit Mermaid:
 
 ```mermaid
 flowchart LR
@@ -472,9 +489,9 @@ blocking ticket → dependent ticket
 Recommended formats:
 
 ```sh
-./work/lt graph
-./work/lt graph --format mermaid
-./work/lt graph --format json
+./work/lt ticket graph
+./work/lt ticket graph --format mermaid
+./work/lt ticket graph --format json
 ```
 
 DOT output may be added later if there is demand.
@@ -540,8 +557,9 @@ Therefore project `delete` is incompatible with ticket `preserve` or `archive`
 unless all of that project's tickets have been explicitly purged first.
 
 CLI-driven completion applies retention immediately. Manual metadata edits
-cannot trigger filesystem actions, so `validate` reports terminal entities whose
-retention is pending and `clean` reconciles them:
+cannot trigger filesystem actions, so the workspace-level `validate` reports
+tickets and projects with pending retention. The workspace-level `clean`
+reconciles both:
 
 ```sh
 ./work/lt clean
@@ -591,7 +609,7 @@ The launcher provides a stable command even if the underlying installation
 changes:
 
 ```sh
-./work/lt next
+./work/lt ticket next
 ```
 
 Its implementation may delegate to:
@@ -663,8 +681,8 @@ because the CLI created or modified them.
 
 `work/AGENTS.md` should tell agents to:
 
-- Use `./work/lt next` to select work.
-- Use the CLI for metadata mutations where possible.
+- Use `./work/lt ticket next` to select work.
+- Use `./work/lt ticket` subcommands for ticket metadata mutations where possible.
 - Read the full ticket before beginning.
 - Run `./work/lt validate` after manual ticket edits.
 - Mark work `doing` before implementation.
@@ -728,28 +746,28 @@ Responsibilities should remain separated:
 - Configuration parsing.
 - Project document parsing, validation, and effective-priority calculation.
 - Ticket parsing.
-- Validation.
-- `list`.
-- `next`.
+- Workspace validation with `validate`.
+- The `ticket` group with `ticket show`, `ticket list`, and `ticket next`.
+- Help for command groups and their subcommands.
 - JSON output.
 - Automated tests.
 
 ### Phase 2: Mutations
 
 - `init`.
-- `add`.
+- `ticket add`.
 - Configurable identifier generation.
 - Project-aware creation and filtering.
-- Status transitions.
+- Ticket status transitions with `ticket start`, `ticket done`,
+  `ticket cancel`, and `ticket reopen`.
 - Project creation, activation, closure, and reopening.
-- Priority changes.
-- Blocking and unblocking.
+- `ticket priority`, `ticket block`, and `ticket unblock`.
 - Atomic writes.
-- Preserve, archive, delete, and cleanup retention behavior.
+- Preserve, archive, and delete retention, with workspace cleanup via `clean`.
 
 ### Phase 3: Visualization and ergonomics
 
-- Mermaid graph generation.
+- Mermaid and JSON output through `ticket graph`.
 - Generated `work/README.md`.
 - Generated `work/AGENTS.md`.
 - Embedded-checkout launcher generation.
@@ -777,8 +795,8 @@ The first useful release is complete when:
 - Project membership is explicit on every ticket, and dependencies can cross
   projects.
 - Projects support planned, active, closed, and reopened lifecycle transitions.
-- `next` deterministically selects the unblocked task with the lowest effective
-  priority across all projects, or within a requested project.
+- `ticket next` deterministically selects the unblocked task with the lowest
+  effective priority across all projects, or within a requested project.
 - Blocking relationships can be added and removed safely.
 - Missing dependencies and cycles are detected.
 - Ticket and project retention can be configured independently as preserve,
@@ -787,7 +805,8 @@ The first useful release is complete when:
   retry-safe mutation.
 - Closed projects disappear from default views while preserved or archived
   project history remains queryable.
-- Mermaid and JSON dependency graphs can be generated.
+- `ticket graph` generates Mermaid and JSON dependency graphs.
+- Group help lists subcommands, and subcommand help shows the full invocation.
 - The CLI works when its implementation is inside a nested Git repository.
 - The stable command is `./work/lt`, regardless of the underlying installation
   method.
@@ -806,6 +825,8 @@ The proposal adopts:
 - `work/projects/` for first-class project specifications and lifecycle state.
 - `work/tickets/` for Markdown tickets.
 - `work/lt` as the stable launcher.
+- `ticket` and `project` command groups, with workspace-wide `init`,
+  `validate`, and `clean` at the top level.
 - `work/AGENTS.md` rather than automatic root instruction changes.
 - JSON metadata embedded in Markdown comments.
 - Explicit project membership with project-scoped identifier configuration in

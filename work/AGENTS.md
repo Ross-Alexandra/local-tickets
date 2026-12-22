@@ -21,8 +21,13 @@ When working on a ticket:
    ticket instead of silently expanding the current ticket.
 3. Add or update automated tests required by its acceptance criteria.
 4. Change its status to `done` only after every acceptance criterion is met.
-5. Once the CLI supports the relevant operation, use `./work/lt` instead of
-   editing metadata manually and run `./work/lt validate` after ticket changes.
+5. Once the CLI supports the relevant operations, select work with
+   `./work/lt ticket next` and use `./work/lt ticket` subcommands to update
+   tickets. Run `./work/lt validate` after ticket changes.
 
 Cancellation does not satisfy a dependency. Remove or replace a cancelled
 dependency explicitly before treating a dependent ticket as ready.
+
+When renaming a ticket manually, update its JSON `title` and its visible
+Markdown heading. The CLI reads the JSON title. See
+[TICKET-0009](tickets/TICKET-0009.md) for the planned rename workflow.

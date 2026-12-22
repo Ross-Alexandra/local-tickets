@@ -33,8 +33,8 @@ shared modules. Once the launcher and read commands exist, use these commands
 instead of the manual process:
 
 ```sh
-./work/lt next
-./work/lt list --ready
+./work/lt ticket next
+./work/lt ticket list --ready
 ./work/lt validate
 ```
 

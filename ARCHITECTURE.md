@@ -14,10 +14,12 @@ src/
 ├── arguments.ts
 ├── commands/
 │   ├── index.ts
-│   ├── next/
+│   ├── ticket/
 │   │   ├── index.ts
-│   │   ├── arguments.ts
-│   │   └── extensions.ts
+│   │   └── next/
+│   │       ├── index.ts
+│   │       ├── arguments.ts
+│   │       └── extensions.ts
 │   └── project/
 │       ├── index.ts
 │       └── list/
@@ -27,18 +29,24 @@ src/
     ├── config/
     │   ├── index.ts
     │   ├── index.test.ts
-    │   ├── extension.ts
+    │   ├── project-context.ts
     │   ├── config.ts
     │   ├── paths.ts
     │   └── types.ts
     ├── project-root/
     │   ├── index.ts
-    │   ├── extension.ts
+    │   ├── resolution.ts
+    │   ├── config.ts
+    │   └── types.ts
+    ├── tickets/
+    │   ├── index.ts
+    │   ├── index.test.ts
+    │   ├── store.ts
+    │   ├── parser.ts
     │   ├── config.ts
     │   └── types.ts
     └── graph/
-        ├── index.ts
-        └── extension.ts
+        └── index.ts
 ```
 
 The tree shows the target layout. Add each module when it has a caller.
@@ -54,10 +62,13 @@ test files themselves.
 - `src/arguments.ts` parses global options such as `--root`, help, and version
   before the command name. It returns the command name and remaining tokens
   for dispatch. Help and version are registered commands. Global flags resolve
-  to those entries, and command help uses usage and descriptions from the registry.
+  to those entries. Help resolves the full command path through the registries
+  and uses the selected entry’s usage and description.
 - `src/commands/index.ts` explicitly registers the top-level commands. Use
-  the registry for command lookup and top-level help. A command group such as
-  `project` can register and dispatch its own subcommands.
+  the registry for command lookup and top-level help. The `ticket` and
+  `project` groups each register and dispatch their own subcommands. Group
+  help lists those entries. Subcommand help shows the full invocation, such
+  as `local-tickets ticket next`.
 - A command's `index.ts` binds its argument definition to its handler. Its
   `arguments.ts` defines command-specific options and parses and validates
   positionals. Command-private helpers can live alongside those files.
@@ -72,8 +83,9 @@ self-contained responsibility can use a single file.
 
 - Define the public interface in `index.ts` with explicit named re-exports.
   Re-export the functions, types, and constants that other modules need.
-  Put the main workflow in `extension.ts`, with the main function above its
-  local helpers.
+- Name implementation files for their responsibilities. For example,
+  `config/project-context.ts` loads the resolved workspace configuration and
+  `tickets/store.ts` loads ticket documents using `tickets/parser.ts`.
 - Define the extension's core types in `types.ts`. Put its defaults and
   constants in `config.ts`. Add those files when the extension has types or
   configuration to define.
@@ -114,8 +126,8 @@ worthwhile, a build step could generate the static import list.
 ## Extension setup
 
 A command can add a local `extensions.ts` to compose the shared services it
-needs. For example, `next` can resolve the workspace, load its documents, and
-construct a validated dependency graph before selecting a ticket. The
+needs. For example, `ticket next` can resolve the workspace, load its documents,
+and construct a validated dependency graph before selecting a ticket. The
 handler calls this setup after its arguments have passed validation. Keep
 module imports free of workspace I/O so help, version, and argument errors
 work even outside a workspace. Commands with no service setup can omit their

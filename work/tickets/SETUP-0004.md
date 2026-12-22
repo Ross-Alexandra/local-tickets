@@ -1,6 +1,7 @@
 <!-- local-tickets
 {
   "id": "SETUP-0004",
+  "title": "Complete release hardening and RFC acceptance",
   "project": "setup",
   "status": "open",
   "priority": 2,
@@ -39,8 +40,8 @@ a native-binary distribution channel.
 ## Acceptance criteria
 
 - `./work/lt validate` succeeds on this backlog.
-- `./work/lt next`, filtered lists, mutations, and both graph formats pass an
-  end-to-end acceptance suite.
+- `./work/lt ticket next`, filtered `ticket list` calls, grouped mutations, and
+  both `ticket graph` formats pass an end-to-end acceptance suite.
 - A clean fixture repository can initialize and complete a representative ticket
   lifecycle using only documented commands.
 - Public documentation agrees with actual help and JSON output.

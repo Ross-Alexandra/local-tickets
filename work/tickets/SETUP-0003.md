@@ -1,6 +1,7 @@
 <!-- local-tickets
 {
   "id": "SETUP-0003",
+  "title": "Verify embedded checkout and installation portability",
   "project": "setup",
   "status": "open",
   "priority": 1,

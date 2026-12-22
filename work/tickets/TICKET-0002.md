@@ -1,6 +1,7 @@
 <!-- local-tickets
 {
   "id": "TICKET-0002",
+  "title": "Build dependency validation and readiness analysis",
   "project": "tickets",
   "status": "open",
   "priority": 0,

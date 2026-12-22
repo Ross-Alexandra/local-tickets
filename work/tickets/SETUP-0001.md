@@ -1,6 +1,7 @@
 <!-- local-tickets
 {
   "id": "SETUP-0001",
+  "title": "Establish the TypeScript CLI project foundation",
   "project": "setup",
   "status": "done",
   "priority": 0,

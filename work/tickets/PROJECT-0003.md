@@ -1,6 +1,7 @@
 <!-- local-tickets
 {
   "id": "PROJECT-0003",
+  "title": "Implement project lifecycle commands",
   "project": "projects",
   "status": "open",
   "priority": 1,

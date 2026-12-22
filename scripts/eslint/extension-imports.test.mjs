@@ -8,7 +8,7 @@ RuleTester.describe = describe;
 RuleTester.it = it;
 
 const command = resolve(import.meta.dirname, '../../src/commands/next/index.ts');
-const config = resolve(import.meta.dirname, '../../src/extensions/config/extension.ts');
+const config = resolve(import.meta.dirname, '../../src/extensions/config/project-context.ts');
 const tester = new RuleTester({ languageOptions: { parser } });
 
 tester.run('extension-imports', extensionImports, {
@@ -23,14 +23,14 @@ tester.run('extension-imports', extensionImports, {
   invalid: [
     {
       filename: command,
-      code: "import { loadProjectContext } from '../../extensions/config/extension.ts';",
+      code: "import { loadProjectContext } from '../../extensions/config/project-context.ts';",
       errors: [{ messageId: 'privateImport', data: { entryPoint: '../../extensions/config/index.ts' } }],
     },
     ...[
       "import type { ProjectContext } from '../../extensions/config/types.ts';",
       "type Context = import('../../extensions/config/types.ts').ProjectContext;",
-      "export { loadProjectContext } from '../../extensions/config/extension.ts';",
-      "export * from '../../extensions/config/extension.ts';",
+      "export { loadProjectContext } from '../../extensions/config/project-context.ts';",
+      "export * from '../../extensions/config/project-context.ts';",
       "void import('../../extensions/config/../config/config.ts');",
       'void import(`../../extensions/config/config.ts`);',
       "import policy = require('../../extensions/config/config.ts');",

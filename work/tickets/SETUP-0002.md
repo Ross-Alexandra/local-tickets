@@ -1,6 +1,7 @@
 <!-- local-tickets
 {
   "id": "SETUP-0002",
+  "title": "Implement project discovery and configuration",
   "project": "setup",
   "status": "done",
   "priority": 0,

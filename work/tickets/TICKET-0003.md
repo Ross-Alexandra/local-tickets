@@ -1,6 +1,7 @@
 <!-- local-tickets
 {
   "id": "TICKET-0003",
+  "title": "Implement validation and read-only CLI commands",
   "project": "tickets",
   "status": "open",
   "priority": 0,
@@ -16,21 +17,30 @@ CLI workflow.
 
 ## Scope
 
-- Implement `validate`, `show`, `list`, and `next`.
-- Support the RFC-defined `list` filters for ready, blocked, doing, and status.
+- Implement workspace-wide `validate` as a top-level command.
+- Register the `ticket` command group with `ticket show`, `ticket list`, and
+  `ticket next`.
+- Support help for the group and individual subcommands using the same command
+  registry as dispatch. Make nested help reusable by the `project` group.
+- Support the RFC-defined `ticket list` filters for ready, blocked, doing, and
+  status.
 - Support `--project` filtering without changing the default all-project view.
-- Implement deterministic `next` selection by effective priority, creation time,
-  and ID.
+- Implement deterministic `ticket next` selection by effective priority,
+  creation time, and ID.
 - Provide concise human-readable output and stable `--json` output.
 - Define useful exit behavior when there are no ready tickets.
 
 ## Acceptance criteria
 
-- `next` returns the ready open ticket with the lowest effective priority
+- `ticket next` returns the ready open ticket with the lowest effective priority
   deterministically.
-- `doing`, `done`, `cancelled`, and blocked tickets are excluded from `next`.
-- `list` filters compose consistently and do not bypass validation.
+- `doing`, `done`, `cancelled`, and blocked tickets are excluded from
+  `ticket next`.
+- `ticket list` filters compose consistently and do not bypass validation.
 - `validate` succeeds for this bootstrapped backlog.
+- Top-level help lists the `ticket` group, `ticket --help` lists its
+  subcommands, and `ticket next --help` shows the full invocation and options.
+- End-to-end tests cover grouped dispatch and unknown ticket subcommands.
 - JSON output is documented and covered by compatibility-oriented tests.
 - Human and JSON output expose project, base priority, project adjustment, and
   effective priority.

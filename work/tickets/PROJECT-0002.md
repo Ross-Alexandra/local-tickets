@@ -1,6 +1,7 @@
 <!-- local-tickets
 {
   "id": "PROJECT-0002",
+  "title": "Implement project validation and selection semantics",
   "project": "projects",
   "status": "open",
   "priority": 0,

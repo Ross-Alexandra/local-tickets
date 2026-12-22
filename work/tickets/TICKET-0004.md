@@ -1,6 +1,7 @@
 <!-- local-tickets
 {
   "id": "TICKET-0004",
+  "title": "Implement identifier generation and atomic ticket writes",
   "project": "tickets",
   "status": "open",
   "priority": 1,
