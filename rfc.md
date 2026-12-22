@@ -400,6 +400,10 @@ separately through `list --doing` or a future `current` command.
 
 ## 12. CLI proposal
 
+Invoking the CLI without a command or with `--help` lists registered commands
+and their descriptions. `<command> --help` shows usage for that command.
+Use `version` to print the installed version. `--version` remains an alias.
+
 Core commands:
 
 ```sh
@@ -700,22 +704,8 @@ safety checks such as `noUncheckedIndexedAccess` and
 Node ESM semantics. The repository exposes separate, composable commands for
 type-checking, building, linting, testing, coverage, and the aggregate CI check.
 
-Suggested internal modules:
-
-```text
-src/
-├── cli.ts
-├── config.ts
-├── project-root.ts
-├── project-parser.ts
-├── project-store.ts
-├── ticket-parser.ts
-├── ticket-store.ts
-├── graph.ts
-├── selection.ts
-├── validation.ts
-└── commands/
-```
+The [CLI architecture](ARCHITECTURE.md) defines the command registry, argument
+ownership, and shared extension layout.
 
 Responsibilities should remain separated:
 

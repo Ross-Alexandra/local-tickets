@@ -2,7 +2,7 @@
 {
   "id": "SETUP-0001",
   "project": "setup",
-  "status": "open",
+  "status": "done",
   "priority": 0,
   "blockedBy": [],
   "createdAt": "2026-12-20T20:00:01Z"
@@ -27,6 +27,8 @@ reorganizing the project.
   under `dist/`.
 - Establish the proposed source-module boundaries, without placeholder modules
   that have no behavior yet.
+- Implement the static command registry, typed argument binding, and shared
+  extension boundaries described in the [CLI architecture](../../ARCHITECTURE.md).
 - Implement argument dispatch and consistent help, version, and error handling.
 - Configure Jest to transform TypeScript through `ts-jest` as ESM while keeping
   `tsc` responsible for type-checking production and test sources.
@@ -45,6 +47,7 @@ reorganizing the project.
 - The emitted CLI can be invoked from the repository checkout and prints useful
   help without a TypeScript runtime loader.
 - Unknown commands and malformed global options fail with a non-zero exit code.
+- A test command exercises registry dispatch with its inferred argument type.
 - Runtime behavior has no third-party package dependencies.
 - Package metadata identifies the repository license as `SUL-1.0`.
 - Strict type-checking passes with `noUncheckedIndexedAccess` and

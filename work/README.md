@@ -28,8 +28,9 @@ The backlog is divided into three first-class projects:
 - `tickets` implements ticket parsing, selection, mutation, and visualization.
 - `projects` implements project specifications, lifecycle, and retention.
 
-The first ready ticket is `SETUP-0001`. Once the launcher and read commands
-exist, use these commands instead of the manual process:
+Follow the [CLI architecture](../ARCHITECTURE.md) when adding commands or
+shared modules. Once the launcher and read commands exist, use these commands
+instead of the manual process:
 
 ```sh
 ./work/lt next

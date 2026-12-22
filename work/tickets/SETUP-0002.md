@@ -15,6 +15,10 @@ Implement the root-resolution and `.local-tickets` configuration rules. Keep
 project discovery independent from the location of the CLI executable so an
 embedded checkout can target its parent repository.
 
+Place discovery and configuration in shared extensions following the
+[CLI architecture](../../ARCHITECTURE.md). Commands can compose them in their
+local extension setup.
+
 ## Scope
 
 - Support explicit `--root`, upward `.local-tickets` discovery, and Git-root

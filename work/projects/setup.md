@@ -17,6 +17,9 @@
 Establish the executable codebase, workspace discovery, embedded installation,
 and release foundations needed by the domain-specific projects.
 
+The [CLI architecture](../../ARCHITECTURE.md) defines how commands are
+registered and how they use shared extensions.
+
 ## Completion criteria
 
 - The strict TypeScript CLI, build, type-check, ESLint, and Jest harnesses are
