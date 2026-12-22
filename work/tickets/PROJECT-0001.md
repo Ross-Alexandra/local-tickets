@@ -3,7 +3,7 @@
   "id": "PROJECT-0001",
   "title": "Implement project document parsing and storage",
   "project": "projects",
-  "status": "open",
+  "status": "done",
   "priority": 0,
   "blockedBy": ["SETUP-0001", "SETUP-0002"],
   "createdAt": "2026-12-21T20:00:01Z"

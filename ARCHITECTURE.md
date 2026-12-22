@@ -86,9 +86,11 @@ self-contained responsibility can use a single file.
 - Name implementation files for their responsibilities. For example,
   `config/project-context.ts` loads the resolved workspace configuration and
   `tickets/store.ts` loads ticket documents using `tickets/parser.ts`.
-- Define the extension's core types in `types.ts`. Put its defaults and
-  constants in `config.ts`. Add those files when the extension has types or
-  configuration to define.
+- Define the extension's core types in `types.ts` when it has types to define.
+- Put extension defaults and constants in `config.ts`, including file-format
+  markers, parser patterns, and defaults for omitted metadata fields. When an
+  implementation plan names an extension's modules, include `config.ts` if the
+  extension will define any of these values.
 - Group supporting logic in sibling files named for the responsibility they
   own. For example, `config/paths.ts` keeps containment, symlink resolution,
   and archive overlap rules together. Keep small helpers next to their
