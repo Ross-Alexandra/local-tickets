@@ -1,8 +1,17 @@
 import { readdirSync, readFileSync, type Dirent } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectContext } from '../config/index.ts';
+import { buildProjectCatalog, indexProjectById } from './catalog.ts';
 import { parseProject } from './parser.ts';
-import type { StoredProject } from './types.ts';
+import type { ProjectCatalog, StoredProject } from './types.ts';
+
+/**
+ * Load the workspace's regular and archived projects as a validated catalog.
+ * @throws If project loading fails or the records violate workspace project rules.
+ */
+export function loadProjectCatalog(context: Pick<ProjectContext, 'projectsDirectory' | 'retention'>): ProjectCatalog {
+  return buildProjectCatalog(loadProjects(context));
+}
 
 /**
  * Load regular and archived projects in directory order, sorted by filename within each directory.
@@ -22,14 +31,7 @@ export function loadProjects(
     for (const filename of listProjectFiles(path, archived)) {
       const sourcePath = join(path, filename);
       const project = parseProject(readFileSync(sourcePath, 'utf8'), sourcePath);
-      const previous = projects.get(project.id);
-      if (previous) {
-        throw new Error(
-          `Duplicate project ID ${JSON.stringify(project.id)} in ${JSON.stringify(previous.sourcePath)} and ${JSON.stringify(sourcePath)}.`,
-        );
-      }
-
-      projects.set(project.id, { ...project, archived });
+      indexProjectById(projects, { ...project, archived });
     }
   }
 

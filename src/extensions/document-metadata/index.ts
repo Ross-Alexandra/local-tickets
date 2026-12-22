@@ -1,2 +1,2 @@
 export { DocumentMetadataError, parseDocumentMetadata } from './parser.ts';
-export { isTimestamp } from './timestamp.ts';
+export { compareTimestamps, isTimestamp } from './timestamp.ts';

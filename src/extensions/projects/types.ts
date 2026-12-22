@@ -23,3 +23,9 @@ export type Project = {
 
 /** A project loaded from the regular or archive directory. */
 export type StoredProject = Project & { readonly archived: boolean };
+
+/** Workspace projects indexed by ID, with the inferred creation default when one exists. */
+export interface ProjectCatalog {
+  readonly byId: ReadonlyMap<string, StoredProject>;
+  readonly defaultProject: StoredProject | undefined;
+}

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { loadProjectContext } from '../config/index.ts';
-import { loadProjects, parseProject } from './index.ts';
+import { loadProjectCatalog, loadProjects, parseProject } from './index.ts';
 
 const metadata = {
   id: 'core',
@@ -79,7 +79,7 @@ describe('parseProject', () => {
   });
 });
 
-describe('loadProjects', () => {
+describe('project store', () => {
   let root: string;
   let active: string;
   let archive: string;
@@ -140,6 +140,34 @@ describe('loadProjects', () => {
     writeFileSync(second, document());
     expect(() => loadProjects(loadProjectContext({ root }))).toThrow(
       `Duplicate project ID "core" in "${first}" and "${second}".`,
+    );
+  });
+  it('loads a validated catalog with archive history and an inferred default', () => {
+    mkdirSync(archive);
+    const regularPath = join(active, 'core.md');
+    const archivePath = join(archive, 'old.md');
+    writeFileSync(regularPath, document({ default: false }));
+    writeFileSync(archivePath, document({
+      id: 'old', status: 'closed', closedAt: metadata.createdAt, default: false, identifiers: { prefix: 'OLD' },
+    }));
+
+    const catalog = loadProjectCatalog(loadProjectContext({ root }));
+
+    expect(catalog.defaultProject).toMatchObject({ id: 'core', sourcePath: regularPath });
+    expect(catalog.byId.get('old')).toMatchObject({ archived: true, sourcePath: archivePath });
+  });
+
+  it('rejects a prefix collision when loading a catalog from regular and archive directories', () => {
+    mkdirSync(archive);
+    const regularPath = join(active, 'core.md');
+    const archivePath = join(archive, 'old.md');
+    writeFileSync(regularPath, document({ default: false }));
+    writeFileSync(archivePath, document({
+      id: 'old', status: 'closed', closedAt: metadata.createdAt, default: false,
+    }));
+
+    expect(() => loadProjectCatalog(loadProjectContext({ root }))).toThrow(
+      `Duplicate identifiers.prefix "CORE" for project "core" at ${JSON.stringify(regularPath)} and project "old" at ${JSON.stringify(archivePath)}.`,
     );
   });
 });

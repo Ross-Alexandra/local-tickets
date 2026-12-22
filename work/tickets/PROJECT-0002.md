@@ -3,7 +3,7 @@
   "id": "PROJECT-0002",
   "title": "Implement project validation and selection semantics",
   "project": "projects",
-  "status": "open",
+  "status": "done",
   "priority": 0,
   "blockedBy": ["PROJECT-0001", "TICKET-0001"],
   "createdAt": "2026-12-21T20:00:02Z"
