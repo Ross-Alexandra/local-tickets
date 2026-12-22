@@ -24,9 +24,21 @@ src/
 │           ├── index.ts
 │           └── arguments.ts
 └── extensions/
-    ├── config.ts
-    ├── project-root.ts
-    └── graph.ts
+    ├── config/
+    │   ├── index.ts
+    │   ├── index.test.ts
+    │   ├── extension.ts
+    │   ├── config.ts
+    │   ├── paths.ts
+    │   └── types.ts
+    ├── project-root/
+    │   ├── index.ts
+    │   ├── extension.ts
+    │   ├── config.ts
+    │   └── types.ts
+    └── graph/
+        ├── index.ts
+        └── extension.ts
 ```
 
 The tree shows the target layout. Add each module when it has a caller.
@@ -52,6 +64,35 @@ test files themselves.
 - `src/extensions/` contains reusable code such as project discovery,
   configuration, document storage, and the dependency graph. Shared modules
   are independent of command registration and CLI output.
+
+## Extension layout
+
+Use a named directory for an extension. A trivial extension with one small,
+self-contained responsibility can use a single file.
+
+- Define the public interface in `index.ts` with explicit named re-exports.
+  Re-export the functions, types, and constants that other modules need.
+  Put the main workflow in `extension.ts`, with the main function above its
+  local helpers.
+- Define the extension's core types in `types.ts`. Put its defaults and
+  constants in `config.ts`. Add those files when the extension has types or
+  configuration to define.
+- Group supporting logic in sibling files named for the responsibility they
+  own. For example, `config/paths.ts` keeps containment, symlink resolution,
+  and archive overlap rules together. Keep small helpers next to their
+  caller when reading them together makes the workflow easier to follow.
+- Keep error types with the logic that owns the failure. A small error used
+  within one file can live there. Use a responsibility-specific sibling such
+  as `path-errors.ts` when several files throw or catch the same error or its
+  messages warrant their own file. Re-export an error through `index.ts` when
+  callers outside the extension need to catch it. Put common error handling
+  in a shared module when multiple extensions need the same behavior.
+
+Import a directory extension from outside that directory by its explicit
+`index.ts` path. This applies to commands, tests outside the directory, and
+other extensions. Within the directory, import sibling files directly.
+ESLint checks this boundary for static imports, re-exports, type imports,
+and dynamic imports with literal paths.
 
 ## Registration and argument types
 

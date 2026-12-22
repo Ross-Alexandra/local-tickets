@@ -16,7 +16,7 @@
     "build": "tsc -p tsconfig.build.json && node scripts/make-executable.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "test": "node scripts/test.mjs",
+    "test": "node --test scripts/eslint/extension-imports.test.mjs && node scripts/test.mjs",
     "test:watch": "node scripts/test.mjs --watch",
     "coverage": "node scripts/test.mjs --coverage",
     "ci": "npm run typecheck && npm run lint && npm run test && npm run build"

@@ -2,7 +2,7 @@
 {
   "id": "SETUP-0002",
   "project": "setup",
-  "status": "open",
+  "status": "done",
   "priority": 0,
   "blockedBy": ["SETUP-0001"],
   "createdAt": "2026-12-20T20:00:02Z"

@@ -3,6 +3,7 @@ import { defineConfig } from 'eslint/config';
 import jest from 'eslint-plugin-jest';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import extensionImports from './scripts/eslint/extension-imports.mjs';
 
 export default defineConfig(
   { ignores: ['dist/**', 'coverage/**', '**/*.tsbuildinfo'] },
@@ -17,6 +18,11 @@ export default defineConfig(
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
+  },
+  {
+    files: ['**/*.{js,mjs,ts}'],
+    plugins: { 'local-tickets': { rules: { 'extension-imports': extensionImports } } },
+    rules: { 'local-tickets/extension-imports': 'error' },
   },
   {
     ...jest.configs['flat/recommended'],
