@@ -179,6 +179,7 @@ records purpose, scope, completion criteria, and an eventual closing summary.
 <!-- local-tickets-project
 {
   "id": "core",
+  "title": "Core implementation",
   "status": "active",
   "default": true,
   "priorityAdjustment": 0,
@@ -204,12 +205,20 @@ Implement the main Local Tickets workflows.
 Required project metadata is:
 
 - `id`: Stable project ID used by `--project` and stored on tickets.
+- `title`: Nonblank string used as the project title by the CLI.
 - `status`: One of `planned`, `active`, or `closed`.
 - `default`: Optional boolean; omitted is equivalent to `false`.
 - `priorityAdjustment`: Integer added to ticket priority; defaults to `0`.
 - `identifiers`: Identifier-generation settings for tickets in the project.
 - `createdAt`: ISO 8601 timestamp.
 - `closedAt`: Required ISO 8601 timestamp when status is `closed`.
+
+`project add` and `init` write the project title to metadata and use it for the
+initial Markdown heading when generating a project document. The CLI reads the
+metadata title. If a manual edit makes the two differ, rendered Markdown
+displays the body’s heading and the CLI displays the metadata title. When
+renaming a project manually, edit both places if you want them to match. The
+body can omit the heading.
 
 The lifecycle is `planned` to `active` to `closed`. A closed project may be
 reopened to `active`. Closing is explicit and requires every ticket in the

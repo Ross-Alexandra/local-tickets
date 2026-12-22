@@ -28,6 +28,6 @@ When working on a ticket:
 Cancellation does not satisfy a dependency. Remove or replace a cancelled
 dependency explicitly before treating a dependent ticket as ready.
 
-When renaming a ticket manually, update its JSON `title` and its visible
-Markdown heading. The CLI reads the JSON title. See
-[TICKET-0009](tickets/TICKET-0009.md) for the planned rename workflow.
+When renaming a ticket or project manually, update its JSON `title` and its
+visible Markdown heading. The CLI reads the JSON title. See
+[SETUP-0005](tickets/SETUP-0005.md) for the planned shared title-editing command.

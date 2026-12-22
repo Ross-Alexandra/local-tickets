@@ -32,7 +32,8 @@ unwanted top-level files or destructive overwrites.
 
 ## Acceptance criteria
 
-- A new Git repository can be initialized into the RFC layout.
+- A new Git repository can be initialized into the RFC layout. A generated
+  initial project includes a nonblank metadata title and a matching heading.
 - Re-running `init` without changes is a no-op.
 - Existing unrelated files and root instructions remain untouched.
 - Workspace directories outside the root containment rules are rejected.

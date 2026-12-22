@@ -18,7 +18,8 @@ Markdown documents in the active and archived project directories.
 ## Scope
 
 - Parse the leading `local-tickets-project` HTML comment as strict JSON.
-- Extract the first Markdown heading and preserve the human-authored body.
+- Read the required nonblank string `title` from metadata and preserve the
+  human-authored Markdown body verbatim.
 - Validate field shapes for ID, lifecycle status, timestamps, default selection,
   priority adjustment, and identifier settings.
 - Load active and archived project files deterministically while retaining their
@@ -30,7 +31,9 @@ Markdown documents in the active and archived project directories.
 - Valid RFC project examples parse into a stable project representation.
 - Planned, active, and closed metadata shapes are supported, with `closedAt`
   required only for closed projects.
-- Missing metadata, malformed JSON, invalid field types, and missing titles are
-  rejected clearly.
+- Missing metadata, malformed JSON, invalid field types, and missing or blank
+  metadata titles are rejected with source-aware errors.
+- Projects with no Markdown heading or a heading that differs from the metadata
+  title still load and use the metadata title.
 - Active and archived stores cannot silently provide duplicate project IDs.
 - Parser and store behavior are covered by focused tests.

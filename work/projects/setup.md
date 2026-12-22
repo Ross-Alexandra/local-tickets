@@ -1,6 +1,7 @@
 <!-- local-tickets-project
 {
   "id": "setup",
+  "title": "Set up Local Tickets",
   "status": "active",
   "priorityAdjustment": 0,
   "identifiers": {

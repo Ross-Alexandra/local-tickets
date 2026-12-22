@@ -1,6 +1,7 @@
 <!-- local-tickets-project
 {
   "id": "projects",
+  "title": "Implement project workflows",
   "status": "active",
   "priorityAdjustment": 0,
   "identifiers": {
