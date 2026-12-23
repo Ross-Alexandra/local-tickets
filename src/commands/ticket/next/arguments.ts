@@ -1,12 +1,16 @@
 import { ArgumentResultKind, type ParsedArguments } from '../../command.ts';
-import { parseCommandOptions } from '../../options.ts';
+import type { CommandOptionArguments, CommandOptions } from '../../options.ts';
+
+/** Options accepted by ticket next. */
+export const nextOptions = {
+  project: { type: 'string', valueName: 'ID', help: 'Filter to one project' },
+  json: { type: 'boolean', help: 'Print the selected ticket or null as JSON' },
+} as const satisfies CommandOptions;
 
 /** Parse the optional project scope and output format for ticket selection. */
-export function parseNextArguments(args: string[]): ParsedArguments<{ project: string | undefined; json: boolean }> {
-  const result = parseCommandOptions(args, { project: { type: 'string' }, json: { type: 'boolean' } });
-  if (result.kind === ArgumentResultKind.error) return result;
-
-  const { positionals, values } = result.values;
+export function parseNextArguments(
+  { positionals, values }: CommandOptionArguments<typeof nextOptions>,
+): ParsedArguments<{ project: string | undefined; json: boolean }> {
   if (positionals.length !== 0) return { kind: ArgumentResultKind.error, text: 'ticket next takes no positional arguments.' };
 
   const { project } = values;

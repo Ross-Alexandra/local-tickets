@@ -2,6 +2,7 @@ import { expect, jest, test } from '@jest/globals';
 import { ArgumentResultKind, defineCommand, type Command } from './commands/command.ts';
 
 import { createHelpCommand } from './commands/help/index.ts';
+import type { CommandOptions } from './commands/options.ts';
 import { versionCommand } from './commands/version/index.ts';
 
 async function capture(args: string[], commands: ReadonlyMap<string, Command> = new Map()) {
@@ -62,16 +63,22 @@ test.each([
 // Exercise typed dispatch without adding a public command.
 const echo = defineCommand({
   description: 'Repeat a message',
-  parseArguments(args) {
-    const [option, message, ...remaining] = args;
-    if (option !== '--message' || message === undefined || remaining.length !== 0) {
+  options: {
+    message: { type: 'string', short: 'm', valueName: 'TEXT', help: 'Message to repeat' },
+    uppercase: { type: 'boolean', help: 'Convert the message to uppercase' },
+  },
+  parseArguments({ values, positionals }) {
+    const message: string | undefined = values.message;
+    const uppercase: boolean = values.uppercase ?? false;
+    if (message === undefined || positionals.length !== 0) {
       return { kind: ArgumentResultKind.error, text: 'Expected --message followed by a value.' };
     }
 
-    return { kind: ArgumentResultKind.parsed, values: { message } };
+    return { kind: ArgumentResultKind.parsed, values: { message, uppercase } };
   },
-  run({ message }, { root, io }) {
-    io.stdout(`${root ?? '.'}: ${message}\n`);
+  run({ message, uppercase }, { root, io }) {
+    const output = uppercase ? message.toUpperCase() : message;
+    io.stdout(`${root ?? '.'}: ${output}\n`);
     io.stderr('Echo diagnostic\n');
     return 7;
   },
@@ -79,18 +86,34 @@ const echo = defineCommand({
 
 const registry = new Map([['echo', echo]]);
 
-test('passes command-local arguments and I/O through and returns the handler status', async () => {
-  expect(await capture(['--root', 'workspace', 'echo', '--message', 'hello'], registry))
-    .toEqual({ status: 7, stdout: 'workspace: hello\n', stderr: 'Echo diagnostic\n' });
+test.each([
+  { flags: ['--message', 'hello'], output: 'hello' },
+  { flags: ['-m', 'hello', '--uppercase'], output: 'HELLO' },
+])('passes registered options $flags and I/O through and returns the handler status', async ({ flags, output }) => {
+  expect(await capture(['--root', 'workspace', 'echo', ...flags], registry))
+    .toEqual({ status: 7, stdout: `workspace: ${output}\n`, stderr: 'Echo diagnostic\n' });
 });
 
 test('returns command argument validation errors', async () => {
-  expect(await capture(['echo', '--message'], registry))
+  expect(await capture(['echo', '--uppercase'], registry))
     .toEqual({
       status: 1,
       stdout: '',
       stderr: 'local-tickets: Expected --message followed by a value.\nRun local-tickets --help for usage.\n',
     });
+});
+
+test.each(['--message', '--text'])('rejects malformed or undeclared option %s', async (flag) => {
+  expect(await capture(['echo', flag], registry)).toEqual({
+    status: 1,
+    stdout: '',
+    stderr: expect.stringContaining(flag),
+  });
+});
+
+test('the option type requires help text', () => {
+  type AcceptsMissingHelp = { message: { type: 'string' } } extends CommandOptions ? true : false;
+  expect(false satisfies AcceptsMissingHelp).toBe(false);
 });
 
 test('aligns registered command descriptions in global help', async () => {
@@ -110,7 +133,8 @@ test.each([['echo', '--help'], ['--help', 'echo'], ['help', 'echo']])(
   async (...args) => {
     expect(await capture(args, registry)).toEqual({
       status: 0,
-      stdout: 'Usage: local-tickets echo\n\nRepeat a message\n',
+      stdout: 'Usage: local-tickets echo [--message TEXT] [--uppercase]\n\nRepeat a message\n\n'
+        + 'Options:\n  -m, --message TEXT  Message to repeat\n      --uppercase     Convert the message to uppercase\n',
       stderr: '',
     });
   },

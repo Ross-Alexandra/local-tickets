@@ -81,17 +81,27 @@ describe('read-only workspace commands', () => {
     writeTicket(root, 'history', 'HISTORY-DONE', { status: 'done' });
   });
 
-  test('shows registry help and reports unknown ticket subcommands outside a workspace', () => {
-    expect(runCli(['--help'], directory)).toEqual({
-      status: 0,
-      stdout: expect.stringMatching(/Commands:[\s\S]*validate +Validate the workspace[\s\S]*ticket +Work with tickets/),
-      stderr: '',
-    });
-    expect(runCli(['ticket', '--help'], directory)).toEqual({
+  test('shows global options and registered commands outside a workspace', () => {
+    const result = runCli(['--help'], directory);
+    expect(result).toMatchObject({ status: 0, stderr: '' });
+    expect(result.stdout).toContain('Options:\n  -h, --help       Show this help\n'
+      + '  -v, --version    Show the installed version\n      --root PATH  Set the project root\n');
+    expect(result.stdout).toMatch(/Commands:[\s\S]*validate +Validate the workspace[\s\S]*ticket +Work with tickets/);
+  });
+
+  test.each([
+    ['ticket', '--help'],
+    ['ticket', '-h'],
+    ['help', 'ticket'],
+  ])('shows the ticket group and its subcommands for %j %j', (...args) => {
+    expect(runCli(args, directory)).toEqual({
       status: 0,
       stdout: expect.stringMatching(/Usage: local-tickets ticket <command>[\s\S]*Commands:\n {2}show [^\n]*\n {2}list [^\n]*\n {2}next /),
       stderr: '',
     });
+  });
+
+  test('reports unknown ticket subcommands outside a workspace', () => {
     expect(runCli(['ticket', 'missing'], directory)).toEqual({
       status: 1,
       stdout: '',
@@ -112,11 +122,37 @@ describe('read-only workspace commands', () => {
     });
   });
 
+  test('shows the list command options when invoked with the short help flag', () => {
+    const result = runCli(['ticket', 'list', '-h'], directory);
+    expect(result).toMatchObject({ status: 0, stderr: '' });
+    expect(result.stdout).toMatch(/^Usage: local-tickets ticket list \[options\]/);
+    expect(result.stdout).toMatch(
+      /Options:\n {2}--ready +[^\n]+\n {2}--blocked +[^\n]+\n {2}--doing +[^\n]+\n {2}--status STATE +[^\n]+\n {2}--project ID +[^\n]+\n {2}--json +Print a JSON array\n$/,
+    );
+  });
+
+  test('shows the validation command options outside a workspace', () => {
+    expect(runCli(['validate', '--help'], directory)).toEqual({
+      status: 0,
+      stdout: 'Usage: local-tickets validate [--json]\n\nValidate the workspace\n\n'
+        + 'Options:\n  --json  Print a validation summary as JSON\n',
+      stderr: '',
+    });
+  });
+
   test('shows command help when an operand precedes the flag', () => {
     expect(runCli(['ticket', 'show', 'MISSING', '--help'], directory)).toEqual({
       status: 0,
       stdout: expect.stringContaining('Usage: local-tickets ticket show <id> [--json]'),
       stderr: '',
+    });
+  });
+
+  test('passes a help flag after the option terminator as a literal operand', () => {
+    expect(runCli(['ticket', 'show', '--', '-h'], root)).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: 'local-tickets: Unknown ticket "-h".\n',
     });
   });
 

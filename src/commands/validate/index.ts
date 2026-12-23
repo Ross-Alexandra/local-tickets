@@ -1,12 +1,12 @@
 import { defineCommand } from '../command.ts';
 import { withWorkspace } from '../workspace.ts';
-import { parseValidateArguments } from './arguments.ts';
+import { validateOptions, parseValidateArguments } from './arguments.ts';
 
 /** Validate workspace configuration, projects, ticket metadata, and dependencies. */
 export const validateCommand = defineCommand({
   description: 'Validate the workspace',
-  usage: 'validate [--json]',
-  optionsHelp: '  --json  Print a validation summary as JSON',
+  usage: 'validate',
+  options: validateOptions,
   parseArguments: parseValidateArguments,
   run({ json }, context) {
     return withWorkspace(context, ({ catalog, graph }, io) => {

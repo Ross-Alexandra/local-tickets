@@ -1,13 +1,13 @@
 import { defineCommand } from '../../command.ts';
 import { withWorkspace } from '../../workspace.ts';
 import { formatTicketSummary, ticketSummary } from '../output.ts';
-import { parseShowArguments } from './arguments.ts';
+import { showOptions, parseShowArguments } from './arguments.ts';
 
 /** Show a ticket's summary, dependencies, and Markdown body. */
 export const showCommand = defineCommand({
   description: 'Show a ticket by ID',
-  usage: 'ticket show <id> [--json]',
-  optionsHelp: '  --json  Print the ticket as JSON',
+  usage: 'ticket show <id>',
+  options: showOptions,
   parseArguments: parseShowArguments,
   run({ id, json }, context) {
     return withWorkspace(context, ({ graph }, io) => {

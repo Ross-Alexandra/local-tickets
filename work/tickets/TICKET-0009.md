@@ -3,7 +3,7 @@
   "id": "TICKET-0009",
   "title": "Share CLI option definitions between parsing and help",
   "project": "tickets",
-  "status": "open",
+  "status": "done",
   "priority": 0,
   "blockedBy": ["TICKET-0003"],
   "createdAt": "2026-12-23T05:33:50Z"

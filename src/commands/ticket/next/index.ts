@@ -3,14 +3,13 @@ import { ArgumentResultKind, defineCommand, reportUsageError } from '../../comma
 import { withWorkspace } from '../../workspace.ts';
 import { formatTicketSummary, ticketSummary } from '../output.ts';
 import { resolveProjectScope } from '../project-scope.ts';
-import { parseNextArguments } from './arguments.ts';
+import { nextOptions, parseNextArguments } from './arguments.ts';
 
 /** Select the highest-priority ready ticket and report when no candidate is available. */
 export const nextCommand = defineCommand({
   description: 'Show the next ready ticket in priority order',
-  usage: 'ticket next [--project ID] [--json]',
-  optionsHelp: `  --project ID  Filter to one project
-  --json        Print the selected ticket or null as JSON`,
+  usage: 'ticket next',
+  options: nextOptions,
   parseArguments: parseNextArguments,
   run({ project, json }, context) {
     return withWorkspace(context, ({ catalog, graph }, io) => {

@@ -1,14 +1,18 @@
-import { parseArgs, types, type ParseArgsOptionsConfig } from 'node:util';
-import { ArgumentResultKind } from './command.ts';
+import type { parseArgs } from 'node:util';
 
-/** Parse a command's strict option schema and return positionals for command-specific validation. */
-export function parseCommandOptions<const Options extends ParseArgsOptionsConfig>(args: string[], options: Options) {
-  try {
-    const values = parseArgs({ args, options, allowPositionals: true });
-    return { kind: ArgumentResultKind.parsed, values } as const;
-  } catch (error) {
-    if (!types.isNativeError(error) || error.name !== 'TypeError') throw error;
+/** A CLI flag's parser type, optional short alias, and required help text. */
+export type CommandOption = {
+  short?: string;
+  help: string;
+} & (
+  | { type: 'boolean'; valueName?: never }
+  | { type: 'string'; valueName?: string }
+);
 
-    return { kind: ArgumentResultKind.error, text: error.message } as const;
-  }
-}
+/** Option definitions keyed by their long flag names. */
+export type CommandOptions = Readonly<Record<string, CommandOption>>;
+
+/** Option values and positional operands passed to a command's argument validator. */
+export type CommandOptionArguments<Options extends CommandOptions> = ReturnType<
+  typeof parseArgs<{ options: Options; allowPositionals: true }>
+>;

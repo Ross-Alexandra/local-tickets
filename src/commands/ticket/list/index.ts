@@ -1,20 +1,16 @@
-import { compareTicketPriority, TicketStatus, ticketStatusChoices } from '../../../extensions/tickets/index.ts';
+import { compareTicketPriority, TicketStatus } from '../../../extensions/tickets/index.ts';
 import { ArgumentResultKind, defineCommand, reportUsageError } from '../../command.ts';
 import { withWorkspace } from '../../workspace.ts';
 import { formatTicketSummary, ticketSummary } from '../output.ts';
 import { resolveProjectScope } from '../project-scope.ts';
-import { parseListArguments } from './arguments.ts';
+import { listOptions, parseListArguments } from './arguments.ts';
 
 /** List tickets in priority order after applying all requested filters. */
 export const listCommand = defineCommand({
   description: 'List tickets matching the supplied filters',
-  usage: 'ticket list [options]',
-  optionsHelp: `  --ready         Include only ready tickets
-  --blocked       Include only blocked tickets
-  --doing         Include only tickets in progress
-  --status STATE  Filter by ${ticketStatusChoices}
-  --project ID    Filter to one project
-  --json          Print a JSON array`,
+  usage: 'ticket list',
+  options: listOptions,
+  optionUsage: 'summary',
   parseArguments: parseListArguments,
   run({ ready, blocked, doing, status, project, json }, context) {
     return withWorkspace(context, ({ catalog, graph }, io) => {
