@@ -1,5 +1,5 @@
 import { expect, jest, test } from '@jest/globals';
-import { defineCommand, type Command } from './commands/command.ts';
+import { ArgumentResultKind, defineCommand, type Command } from './commands/command.ts';
 
 import { createHelpCommand } from './commands/help/index.ts';
 import { versionCommand } from './commands/version/index.ts';
@@ -65,10 +65,10 @@ const echo = defineCommand({
   parseArguments(args) {
     const [option, message, ...remaining] = args;
     if (option !== '--message' || message === undefined || remaining.length !== 0) {
-      return { kind: 'error', text: 'Expected --message followed by a value.' };
+      return { kind: ArgumentResultKind.error, text: 'Expected --message followed by a value.' };
     }
 
-    return { kind: 'parsed', values: { message } };
+    return { kind: ArgumentResultKind.parsed, values: { message } };
   },
   run({ message }, { root, io }) {
     io.stdout(`${root ?? '.'}: ${message}\n`);

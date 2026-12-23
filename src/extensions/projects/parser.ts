@@ -1,6 +1,8 @@
 import { DocumentMetadataError, isTimestamp, parseDocumentMetadata } from '../document-metadata/index.ts';
 import { PROJECT_DEFAULTS, PROJECT_METADATA_MARKER } from './config.ts';
-import type { Project, ProjectIdentifiers } from './types.ts';
+import { isProjectStatus, ProjectStatus, type Project, type ProjectIdentifiers } from './types.ts';
+
+const projectStatusChoices = new Intl.ListFormat('en', { type: 'disjunction' }).format(Object.values(ProjectStatus));
 
 /**
  * Parse a project document and retain its source path and original body.
@@ -26,8 +28,8 @@ function parseProjectFields(metadata: Record<string, unknown>, sourcePath: strin
 
   if (!isNonblankString(id)) throw new DocumentMetadataError('id must be a nonblank string.');
   if (!isNonblankString(title)) throw new DocumentMetadataError('title must be a nonblank string.');
-  if (status !== 'planned' && status !== 'active' && status !== 'closed') {
-    throw new DocumentMetadataError('status must be planned, active, or closed.');
+  if (!isProjectStatus(status)) {
+    throw new DocumentMetadataError(`status must be ${projectStatusChoices}.`);
   }
   if (typeof isDefault !== 'boolean') throw new DocumentMetadataError('default must be a boolean.');
   if (typeof priorityAdjustment !== 'number' || !Number.isInteger(priorityAdjustment)) {
@@ -42,7 +44,7 @@ function parseProjectFields(metadata: Record<string, unknown>, sourcePath: strin
 
   const settings = parseIdentifiers(identifiers);
   const fields = { id, title, createdAt, default: isDefault, priorityAdjustment, identifiers: settings, sourcePath, body };
-  if (status === 'closed') {
+  if (status === ProjectStatus.closed) {
     if (closedAt === undefined) throw new DocumentMetadataError('closedAt is required for closed projects.');
 
     return { ...fields, status, closedAt };

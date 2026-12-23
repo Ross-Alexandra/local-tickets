@@ -62,6 +62,34 @@ truthiness, argument position, initialization order, or a helper's hidden
 behavior. Make that information explicit when a wrong assumption would
 change how the reviewer understands the code.
 
+## String enums
+
+Define named sets of string values, such as workflow statuses, with a const
+object and derive the union type from its values. Define the corresponding
+`isTypeName` type guard alongside the type in `types.ts`. Use the object's
+members in comparisons and derive runtime validation and lists of allowed
+values from `Object.values`. This keeps the type, validation, and diagnostics
+in sync when a value is added.
+
+```typescript
+/** Lifecycle states stored in project metadata. */
+export const ProjectStatus = {
+  planned: 'planned',
+  active: 'active',
+  closed: 'closed',
+} as const;
+
+/** A lifecycle state supported by project metadata. */
+export type ProjectStatus = (typeof ProjectStatus)[keyof typeof ProjectStatus];
+
+const projectStatuses: readonly string[] = Object.values(ProjectStatus);
+
+/** Check whether a value names a supported project lifecycle status. */
+export function isProjectStatus(value: unknown): value is ProjectStatus {
+  return typeof value === 'string' && projectStatuses.includes(value);
+}
+```
+
 ## Imports
 
 Use `.ts` extensions for relative imports of TypeScript files. The compiler
@@ -105,6 +133,11 @@ and keep a check next to the code that handles its result. Add a blank line
 when the function moves to a new step, such as going from validation to
 execution. Let the logic determine where paragraphs end.
 
+Leave a blank line before an inline comment that follows code. Put the comment
+immediately above the statement or declaration it explains. Skip the blank line
+when the comment starts a block or when keeping it next to the preceding code
+is important, such as for a tool directive that requires specific placement.
+
 When a guard rejects an invalid value, keep the value declaration and guard
 together. Add a blank line before the success path, including when it simply
 returns the validated value. Check this transition when reviewing changed
@@ -127,7 +160,7 @@ literals can stand on their own.
 ```ts
 run(rawArgs, context) {
   const parsed = definition.parseArguments(rawArgs);
-  if (parsed.kind === 'error') return reportUsageError(context.io, parsed.text);
+  if (parsed.kind === ArgumentResultKind.error) return reportUsageError(context.io, parsed.text);
 
   return definition.run(parsed.values, context);
 }

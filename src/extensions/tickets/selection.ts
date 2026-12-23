@@ -1,6 +1,6 @@
 import { compareTimestamps } from '../document-metadata/index.ts';
-import type { ProjectCatalog } from '../projects/index.ts';
-import type { ProjectTicket, Ticket } from './types.ts';
+import { ProjectStatus, type ProjectCatalog } from '../projects/index.ts';
+import { TicketStatus, type ProjectTicket, type Ticket } from './types.ts';
 
 /**
  * Resolve ticket ownership and calculate effective priorities for the entire input.
@@ -15,7 +15,8 @@ export function resolveTicketProjects(tickets: readonly Ticket[], catalog: Proje
         `Ticket ${JSON.stringify(ticket.id)} at ${JSON.stringify(ticket.sourcePath)} references unknown project ${JSON.stringify(ticket.project)}.`,
       );
     }
-    if (project.status === 'closed' && (ticket.status === 'open' || ticket.status === 'doing')) {
+    const isNonterminal = ticket.status === TicketStatus.open || ticket.status === TicketStatus.doing;
+    if (project.status === ProjectStatus.closed && isNonterminal) {
       throw new Error(
         `Ticket ${JSON.stringify(ticket.id)} at ${JSON.stringify(ticket.sourcePath)} is ${ticket.status} in closed project ${JSON.stringify(project.id)} at ${JSON.stringify(project.sourcePath)}. Reopen the project or make the ticket terminal.`,
       );
@@ -32,7 +33,7 @@ export function resolveTicketProjects(tickets: readonly Ticket[], catalog: Proje
 
 /** Keep tickets from active projects for unfiltered work views. Apply after workspace graph validation. */
 export function filterActiveProjectTickets<T extends ProjectTicket>(tickets: readonly T[]): readonly T[] {
-  return tickets.filter(ticket => ticket.projectStatus === 'active');
+  return tickets.filter(ticket => ticket.projectStatus === ProjectStatus.active);
 }
 
 /** Order selection candidates by effective priority, oldest creation instant, then lexicographic ID. */

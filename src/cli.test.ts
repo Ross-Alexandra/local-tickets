@@ -1,11 +1,11 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, expect, test } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, test } from '@jest/globals';
 
 const require = createRequire(import.meta.url);
 const repo = fileURLToPath(new URL('..', import.meta.url));
@@ -51,3 +51,277 @@ test('the emitted CLI maps an unexpected failure to TypeScript', () => {
     copyFileSync(join(repo, 'package.json'), join(directory, 'package.json'));
   }
 });
+
+describe('read-only workspace commands', () => {
+  const createdAt = '2026-12-20T20:00:00Z';
+  const body = '\n\n# Body heading\n\nKeep the Markdown **as written**.\n';
+  let root: string;
+  let nested: string;
+
+  beforeAll(() => {
+    root = join(directory, 'workspace');
+    nested = join(root, 'src', 'nested');
+    mkdirSync(nested, { recursive: true });
+    makeWorkspace(root);
+
+    writeProject(root, 'core', { default: true, priorityAdjustment: -3 });
+    writeProject(root, 'lab', { priorityAdjustment: -6 });
+    writeProject(root, 'future', { status: 'planned', priorityAdjustment: -10 });
+    writeProject(root, 'history', { status: 'closed', closedAt: createdAt });
+
+    writeTicket(root, 'lab', 'LAB-WIN', { priority: 4 });
+    writeTicket(root, 'lab', 'LAB-DONE', { status: 'done' });
+    writeTicket(root, 'lab', 'LAB-CANCELLED', { status: 'cancelled' });
+    writeTicket(root, 'core', 'CORE-DOING', { status: 'doing' });
+    writeTicket(root, 'core', 'CORE-WAIT', { blockedBy: ['LAB-DONE', 'LAB-CANCELLED'] });
+    writeTicket(root, 'core', 'CORE-LATER', { priority: 2, createdAt: '2026-12-20T20:00:01Z' });
+    writeTicket(root, 'core', 'CORE-B', { priority: 2, createdAt: '2026-12-20T19:00:00-01:00' });
+    writeTicket(root, 'core', 'CORE-A', { title: 'Metadata title', priority: 2, blockedBy: ['LAB-DONE'] }, body);
+    writeTicket(root, 'future', 'FUTURE-READY');
+    writeTicket(root, 'history', 'HISTORY-DONE', { status: 'done' });
+  });
+
+  test('shows registry help and reports unknown ticket subcommands outside a workspace', () => {
+    expect(runCli(['--help'], directory)).toEqual({
+      status: 0,
+      stdout: expect.stringMatching(/Commands:[\s\S]*validate +Validate the workspace[\s\S]*ticket +Work with tickets/),
+      stderr: '',
+    });
+    expect(runCli(['ticket', '--help'], directory)).toEqual({
+      status: 0,
+      stdout: expect.stringMatching(/Usage: local-tickets ticket <command>[\s\S]*Commands:\n {2}show [^\n]*\n {2}list [^\n]*\n {2}next /),
+      stderr: '',
+    });
+    expect(runCli(['ticket', 'missing'], directory)).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: 'local-tickets: Unknown ticket subcommand "missing".\nRun local-tickets ticket --help for usage.\n',
+    });
+    expect(runCli(['ticket', 'missing', '--help'], directory)).toEqual(runCli(['ticket', 'missing'], directory));
+  });
+
+  test.each([
+    ['ticket', 'next', '--help'],
+    ['--help', 'ticket', 'next'],
+    ['help', 'ticket', 'next'],
+  ])('shows the next command path and options for %j %j %j', (...args) => {
+    expect(runCli(args, directory)).toEqual({
+      status: 0,
+      stdout: expect.stringMatching(/^Usage: local-tickets ticket next \[--project ID\] \[--json\][\s\S]*Options:\n {2}--project ID[^\n]*\n {2}--json /),
+      stderr: '',
+    });
+  });
+
+  test('shows command help when an operand precedes the flag', () => {
+    expect(runCli(['ticket', 'show', 'MISSING', '--help'], directory)).toEqual({
+      status: 0,
+      stdout: expect.stringContaining('Usage: local-tickets ticket show <id> [--json]'),
+      stderr: '',
+    });
+  });
+
+  test('validates and selects the same ticket from root, nested, and explicit roots', () => {
+    const nextArgs = ['ticket', 'next', '--json'];
+    const expectedNext = {
+      status: 0,
+      stdout: JSON.stringify({
+        id: 'LAB-WIN',
+        title: 'LAB-WIN',
+        project: 'lab',
+        status: 'open',
+        priority: 4,
+        priorityAdjustment: -6,
+        effectivePriority: -2,
+        createdAt,
+        readiness: { state: 'ready' },
+        blockedBy: [],
+        blocks: [],
+      }) + '\n',
+      stderr: '',
+    };
+
+    expect(runCli(nextArgs, root)).toEqual(expectedNext);
+    expect(runCli(nextArgs, nested)).toEqual(expectedNext);
+    expect(runCli(['--root', root, ...nextArgs], directory)).toEqual(expectedNext);
+
+    const expectedValidation = {
+      status: 0,
+      stdout: '{"valid":true,"projects":4,"tickets":10}\n',
+      stderr: '',
+    };
+    expect(runCli(['validate', '--json'], root)).toEqual(expectedValidation);
+    expect(runCli(['validate', '--json'], nested)).toEqual(expectedValidation);
+  });
+
+  test('breaks priority ties by creation instant and then ID', () => {
+    const next = runCli(['ticket', 'next', '--project', 'core', '--json'], root);
+    expect(next).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(next.stdout)).toMatchObject({ id: 'CORE-A' });
+
+    const list = runCli(['ticket', 'list', '--project', 'core', '--status', 'open', '--ready', '--json'], nested);
+    expect(list).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(list.stdout)).toEqual([
+      expect.objectContaining({ id: 'CORE-A' }),
+      expect.objectContaining({ id: 'CORE-B' }),
+      expect.objectContaining({ id: 'CORE-LATER' }),
+    ]);
+  });
+
+  test.each([
+    { filters: [], ids: ['CORE-DOING', 'CORE-WAIT', 'LAB-WIN', 'CORE-A', 'CORE-B', 'CORE-LATER'] },
+    { filters: ['--blocked', '--status', 'open'], ids: ['CORE-WAIT'] },
+    { filters: ['--doing', '--status', 'doing'], ids: ['CORE-DOING'] },
+    { filters: ['--status', 'done'], ids: ['LAB-DONE'] },
+    { filters: ['--status', 'cancelled'], ids: ['LAB-CANCELLED'] },
+    { filters: ['--status', 'done', '--project', 'history'], ids: ['HISTORY-DONE'] },
+    { filters: ['--ready', '--project', 'future'], ids: ['FUTURE-READY'] },
+    { filters: ['--ready', '--blocked'], ids: [] },
+    { filters: ['--doing', '--status', 'open'], ids: [] },
+  ])('composes list filters $filters', ({ filters, ids }) => {
+    const result = runCli(['ticket', 'list', '--json', ...filters], root);
+    expect(result).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(result.stdout)).toEqual(ids.map(id => expect.objectContaining({ id })));
+  });
+
+  test('exposes both directions of dependencies and the original body', () => {
+    const result = runCli(['ticket', 'show', 'CORE-A', '--json'], nested);
+    expect(result).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(result.stdout)).toEqual({
+      id: 'CORE-A',
+      title: 'Metadata title',
+      project: 'core',
+      status: 'open',
+      priority: 2,
+      priorityAdjustment: -3,
+      effectivePriority: -1,
+      createdAt,
+      readiness: { state: 'ready' },
+      blockedBy: ['LAB-DONE'],
+      blocks: [],
+      body,
+    });
+
+    const blocker = runCli(['ticket', 'show', 'LAB-DONE', '--json'], root);
+    expect(blocker).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(blocker.stdout)).toMatchObject({
+      status: 'done',
+      blocks: ['CORE-A', 'CORE-WAIT'],
+    });
+
+    const blocked = runCli(['ticket', 'list', '--blocked', '--json'], root);
+    expect(blocked).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(blocked.stdout)).toEqual([expect.objectContaining({
+      id: 'CORE-WAIT',
+      blockedBy: ['LAB-CANCELLED', 'LAB-DONE'],
+      readiness: { state: 'blocked', unsatisfiedDependencies: ['LAB-CANCELLED'] },
+    })]);
+  });
+
+  test('prints human-readable project and priority fields', () => {
+    const line = 'CORE-A  Metadata title  (core, ready, priority 2, adjustment -3, effective -1)\n';
+    expect(runCli(['ticket', 'next', '--project', 'core'], root)).toEqual({ status: 0, stdout: line, stderr: '' });
+    expect(runCli(['ticket', 'list', '--ready'], root).stdout).toContain(line);
+    expect(runCli(['ticket', 'show', 'CORE-A'], root).stdout).toEqual(
+      `${line}Blocked by LAB-DONE\n\n${body}`,
+    );
+  });
+
+  test('reports no ready ticket even when a scoped project has terminal history', () => {
+    const args = ['ticket', 'next', '--project', 'history'];
+    expect(runCli(args, root)).toEqual({ status: 2, stdout: 'No ready tickets.\n', stderr: '' });
+    expect(runCli([...args, '--json'], root)).toEqual({ status: 2, stdout: 'null\n', stderr: '' });
+  });
+
+  test.each([
+    { args: ['ticket', 'list', '--status', 'bogus'], message: '--status must be' },
+    { args: ['ticket', 'next', '--project='], message: '--project requires' },
+    { args: ['ticket', 'list', '--project'], message: '--project' },
+    { args: ['ticket', 'show'], message: 'requires exactly one' },
+    { args: ['ticket', 'next', '--unexpected'], message: '--unexpected' },
+    { args: ['validate', 'extra'], message: 'takes no positional arguments' },
+  ])('rejects malformed arguments $args before loading a workspace', ({ args, message }) => {
+    expect(runCli(args, directory)).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: expect.stringContaining(message),
+    });
+  });
+
+  test('distinguishes unknown IDs from empty results', () => {
+    expect(runCli(['ticket', 'next', '--project', 'missing', '--json'], root)).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: expect.stringContaining('Unknown --project "missing"'),
+    });
+    expect(runCli(['ticket', 'show', 'MISSING', '--json'], root)).toEqual({
+      status: 1,
+      stdout: '',
+      stderr: 'local-tickets: Unknown ticket "MISSING".\n',
+    });
+  });
+
+  function writeProject(workspace: string, id: string, fields: Record<string, unknown> = {}) {
+    const metadata = { id, title: id, status: 'active', identifiers: { prefix: id.toUpperCase() }, createdAt, ...fields };
+    writeFileSync(join(workspace, 'work', 'projects', `${id}.md`), metadataComment('local-tickets-project', metadata));
+  }
+
+  function writeTicket(
+    workspace: string,
+    project: string,
+    id: string,
+    fields: Record<string, unknown> = {},
+    markdown = '',
+  ) {
+    const metadata = { id, title: id, project, status: 'open', priority: 0, blockedBy: [], createdAt, ...fields };
+    writeFileSync(join(workspace, 'work', 'tickets', `${id}.md`), metadataComment('local-tickets', metadata) + markdown);
+  }
+
+  test('rejects an invalid graph even when a query only selects another project', () => {
+    const invalidRoot = join(directory, 'invalid-workspace');
+    makeWorkspace(invalidRoot);
+    writeProject(invalidRoot, 'core');
+    writeProject(invalidRoot, 'lab');
+    writeTicket(invalidRoot, 'core', 'CORE-GOOD');
+    writeTicket(invalidRoot, 'lab', 'LAB-BROKEN', { blockedBy: ['MISSING'] });
+
+    const expected = {
+      status: 1,
+      stdout: '',
+      stderr: expect.stringMatching(/^local-tickets: Ticket "LAB-BROKEN".*lists missing dependency "MISSING" in blockedBy\.\n$/),
+    };
+
+    for (const args of [
+      ['validate', '--json'],
+      ['ticket', 'show', 'CORE-GOOD', '--json'],
+      ['ticket', 'list', '--project', 'core', '--ready', '--json'],
+      ['ticket', 'next', '--project', 'core', '--json'],
+    ]) {
+      expect(runCli(args, invalidRoot)).toEqual(expected);
+    }
+  });
+});
+
+test('validates the bootstrapped backlog from root and a nested directory', () => {
+  const root = runCli(['validate'], repo);
+  expect(root).toEqual({
+    status: 0,
+    stdout: expect.stringMatching(/^Workspace is valid \(\d+ projects, \d+ tickets\)\.\n$/),
+    stderr: '',
+  });
+  expect(runCli(['validate'], join(repo, 'work', 'tickets'))).toEqual(root);
+});
+
+function runCli(args: string[], cwd: string) {
+  const { status, stdout, stderr } = spawnSync(execPath, [entry, ...args], { cwd, encoding: 'utf8' });
+  return { status, stdout, stderr };
+}
+
+function makeWorkspace(root: string) {
+  mkdirSync(join(root, 'work', 'projects'), { recursive: true });
+  mkdirSync(join(root, 'work', 'tickets'), { recursive: true });
+  writeFileSync(join(root, '.local-tickets'), '{"schemaVersion":1,"directory":"work"}');
+}
+
+function metadataComment(marker: string, metadata: Record<string, unknown>): string {
+  return `<!-- ${marker}\n${JSON.stringify(metadata)}\n-->`;
+}

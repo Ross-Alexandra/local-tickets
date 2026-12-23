@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
-import { defineCommand, type CommandIO } from '../command.ts';
+import { ArgumentResultKind, defineCommand, type CommandIO } from '../command.ts';
 
 /** Print the installed package version. */
 export const versionCommand = defineCommand({
   description: 'Show the installed version',
   parseArguments(args) {
-    if (args.length) return { kind: 'error', text: 'Usage: local-tickets version' };
+    if (args.length) return { kind: ArgumentResultKind.error, text: 'Usage: local-tickets version' };
 
-    return { kind: 'parsed', values: undefined };
+    return { kind: ArgumentResultKind.parsed, values: undefined };
   },
   run(_args, { io }) {
     return showVersion(io);

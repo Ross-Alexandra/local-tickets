@@ -1,4 +1,4 @@
-import type { ProjectCatalog, StoredProject } from './types.ts';
+import { ProjectStatus, type ProjectCatalog, type StoredProject } from './types.ts';
 
 /**
  * Index parsed projects and resolve the default across regular and archived records.
@@ -23,10 +23,10 @@ export function buildProjectCatalog(projects: readonly StoredProject[]): Project
 
     byPrefix.set(prefix, project);
 
-    if (project.archived && project.status !== 'closed') {
+    if (project.archived && project.status !== ProjectStatus.closed) {
       throw new Error(`Archived ${describeProject(project)} must be closed. Move it to the regular project directory to use it.`);
     }
-    if (project.status === 'closed') {
+    if (project.status === ProjectStatus.closed) {
       if (project.default) throw new Error(`Closed ${describeProject(project)} cannot be the default. Set default to false.`);
 
       continue;
@@ -58,7 +58,7 @@ export function resolveTicketCreationProject(catalog: ProjectCatalog, projectId?
     if (projectId !== undefined) throw new Error(`Unknown --project ${JSON.stringify(projectId)}.`);
 
     const choices = [...catalog.byId.values()]
-      .filter(candidate => candidate.status !== 'closed')
+      .filter(candidate => candidate.status !== ProjectStatus.closed)
       .map(candidate => candidate.id)
       .sort();
 
@@ -67,10 +67,10 @@ export function resolveTicketCreationProject(catalog: ProjectCatalog, projectId?
     throw new Error(`Specify --project. Available project IDs: ${choices.map(id => JSON.stringify(id)).join(', ')}.`);
   }
 
-  if (project.status === 'planned') {
+  if (project.status === ProjectStatus.planned) {
     throw new Error(`Cannot add a ticket to planned ${describeProject(project)}. Start the project first.`);
   }
-  if (project.status === 'closed') {
+  if (project.status === ProjectStatus.closed) {
     throw new Error(`Cannot add a ticket to closed ${describeProject(project)}. Reopen the project first.`);
   }
 

@@ -1,8 +1,14 @@
 import type { Command } from './command.ts';
 import { createHelpCommand } from './help/index.ts';
+import { ticketCommand } from './ticket/index.ts';
+import { validateCommand } from './validate/index.ts';
 import { versionCommand } from './version/index.ts';
 
-const registry = new Map<string, Command>([['version', versionCommand]]);
+const registry = new Map<string, Command>([
+  ['validate', validateCommand],
+  ['ticket', ticketCommand],
+  ['version', versionCommand],
+]);
 registry.set('help', createHelpCommand(registry));
 
 /** Top-level commands keyed by their CLI names for dispatch and help. */

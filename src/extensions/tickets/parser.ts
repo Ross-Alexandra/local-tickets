@@ -1,6 +1,9 @@
 import { DocumentMetadataError, isTimestamp, parseDocumentMetadata } from '../document-metadata/index.ts';
 import { TICKET_METADATA_MARKER } from './config.ts';
-import type { Ticket } from './types.ts';
+import { isTicketStatus, TicketStatus, type Ticket } from './types.ts';
+
+/** Allowed status values formatted for English diagnostics and help. */
+export const ticketStatusChoices = new Intl.ListFormat('en', { type: 'disjunction' }).format(Object.values(TicketStatus));
 
 /**
  * Parse a Markdown ticket and retain its source path and original body.
@@ -23,8 +26,8 @@ function parseMetadata(value: Record<string, unknown>): Omit<Ticket, 'sourcePath
   if (!isNonblankString(id)) throw new DocumentMetadataError('id must be a nonblank string.');
   if (!isNonblankString(title)) throw new DocumentMetadataError('title must be a nonblank string.');
   if (!isNonblankString(project)) throw new DocumentMetadataError('project must be a nonblank string.');
-  if (status !== 'open' && status !== 'doing' && status !== 'done' && status !== 'cancelled') {
-    throw new DocumentMetadataError('status must be open, doing, done, or cancelled.');
+  if (!isTicketStatus(status)) {
+    throw new DocumentMetadataError(`status must be ${ticketStatusChoices}.`);
   }
   if (typeof priority !== 'number' || !Number.isInteger(priority) || priority < 0) {
     throw new DocumentMetadataError('priority must be a non-negative integer.');

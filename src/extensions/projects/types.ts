@@ -1,5 +1,19 @@
 /** Lifecycle states stored in project metadata. */
-export type ProjectStatus = 'planned' | 'active' | 'closed';
+export const ProjectStatus = {
+  planned: 'planned',
+  active: 'active',
+  closed: 'closed',
+} as const;
+
+/** A lifecycle state supported by project metadata. */
+export type ProjectStatus = (typeof ProjectStatus)[keyof typeof ProjectStatus];
+
+const projectStatuses: readonly string[] = Object.values(ProjectStatus);
+
+/** Check whether a value names a supported project lifecycle status. */
+export function isProjectStatus(value: unknown): value is ProjectStatus {
+  return typeof value === 'string' && projectStatuses.includes(value);
+}
 
 /** Validated identifier generation settings with defaults applied. */
 export type ProjectIdentifiers =
@@ -17,8 +31,8 @@ export type Project = {
   readonly sourcePath: string;
   readonly body: string;
 } & (
-  | { readonly status: 'planned' | 'active'; readonly closedAt?: string }
-  | { readonly status: 'closed'; readonly closedAt: string }
+  | { readonly status: Exclude<ProjectStatus, typeof ProjectStatus.closed>; readonly closedAt?: string }
+  | { readonly status: typeof ProjectStatus.closed; readonly closedAt: string }
 );
 
 /** A project loaded from the regular or archive directory. */

@@ -7,18 +7,29 @@ export interface CommandIO {
 /** Global options and I/O available to a command after CLI dispatch. */
 export interface CommandContext {
   root?: string;
+
+  /** Help requested through a flag, so the supplied command path may include operands. */
+  helpForInvocation?: true;
   io: CommandIO;
 }
 
+/** Outcomes from parsing command arguments. */
+export const ArgumentResultKind = {
+  parsed: 'parsed',
+  error: 'error',
+} as const;
+
 /** Validated arguments for a handler or an error message for the caller. */
 export type ParsedArguments<Arguments> =
-  | { kind: 'parsed'; values: Arguments }
-  | { kind: 'error'; text: string };
+  | { kind: typeof ArgumentResultKind.parsed; values: Arguments }
+  | { kind: typeof ArgumentResultKind.error; text: string };
 
 /** A registry entry with a help description and a raw-argument entry point. */
 export interface Command {
   description: string;
   usage?: string;
+  optionsHelp?: string;
+  subcommands?: ReadonlyMap<string, Command>;
   run(rawArgs: string[], context: CommandContext): number;
 }
 
@@ -26,15 +37,17 @@ export interface Command {
 export function defineCommand<Arguments>(definition: {
   description: string;
   usage?: string;
+  optionsHelp?: string;
   parseArguments(rawArgs: string[]): ParsedArguments<Arguments>;
   run(values: NoInfer<Arguments>, context: CommandContext): number;
 }): Command {
   return {
     description: definition.description,
     ...(definition.usage === undefined ? {} : { usage: definition.usage }),
+    ...(definition.optionsHelp === undefined ? {} : { optionsHelp: definition.optionsHelp }),
     run(rawArgs, context) {
       const parsed = definition.parseArguments(rawArgs);
-      if (parsed.kind === 'error') return reportUsageError(context.io, parsed.text);
+      if (parsed.kind === ArgumentResultKind.error) return reportUsageError(context.io, parsed.text);
 
       return definition.run(parsed.values, context);
     },
@@ -42,7 +55,8 @@ export function defineCommand<Arguments>(definition: {
 }
 
 /** Write a usage diagnostic and return the CLI's usage error status. */
-export function reportUsageError(io: CommandIO, message: string): number {
-  io.stderr(`local-tickets: ${message}\nRun local-tickets --help for usage.\n`);
+export function reportUsageError(io: CommandIO, message: string, group?: string): number {
+  const invocation = group === undefined ? 'local-tickets' : `local-tickets ${group}`;
+  io.stderr(`local-tickets: ${message}\nRun ${invocation} --help for usage.\n`);
   return 1;
 }

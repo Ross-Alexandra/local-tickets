@@ -9,6 +9,7 @@ import { PathValidationError } from './path-errors.ts';
 export function resolveWorkspaceDirectory(root: string, value: unknown): string {
   const name = requireRelativePath(value);
   const path = resolve(root, name);
+
   // Check the original segments because resolve() folds away "..".
   const pathSegments = name.split(sep === '\\' ? /[\\/]/u : '/');
   const isDirectChild = path !== root && dirname(path) === root;

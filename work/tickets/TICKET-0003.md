@@ -3,7 +3,7 @@
   "id": "TICKET-0003",
   "title": "Implement validation and read-only CLI commands",
   "project": "tickets",
-  "status": "open",
+  "status": "done",
   "priority": 0,
   "blockedBy": ["SETUP-0002", "TICKET-0002"],
   "createdAt": "2026-12-20T20:00:05Z"

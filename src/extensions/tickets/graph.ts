@@ -1,7 +1,7 @@
 import { buildDirectedGraph, GraphError, type GraphIssue } from '../graph/index.ts';
 import type { ProjectCatalog } from '../projects/index.ts';
 import { compareTicketPriority, resolveTicketProjects } from './selection.ts';
-import type { ProjectTicket, Ticket, TicketGraph, TicketReadiness } from './types.ts';
+import { TicketStatus, type ProjectTicket, type Ticket, type TicketGraph, type TicketReadiness } from './types.ts';
 
 /**
  * Validate parsed tickets and analyze dependencies for the entire workspace.
@@ -43,9 +43,9 @@ function analyzeReadiness(
   dependencies: readonly string[],
   byId: ReadonlyMap<string, ProjectTicket>,
 ): TicketReadiness {
-  if (ticket.status !== 'open') return { state: ticket.status };
+  if (ticket.status !== TicketStatus.open) return { state: ticket.status };
 
-  const unsatisfiedDependencies = dependencies.filter(id => byId.get(id)?.status !== 'done');
+  const unsatisfiedDependencies = dependencies.filter(id => byId.get(id)?.status !== TicketStatus.done);
   if (unsatisfiedDependencies.length === 0) return { state: 'ready' };
 
   return { state: 'blocked', unsatisfiedDependencies };
