@@ -38,6 +38,15 @@ src/
     │   ├── resolution.ts
     │   ├── config.ts
     │   └── types.ts
+    ├── documents/
+    │   ├── index.ts
+    │   ├── store.ts
+    │   ├── parser.ts
+    │   ├── serializer.ts
+    │   ├── atomic-write.ts
+    │   ├── config.ts
+    │   ├── timestamp.ts
+    │   └── types.ts
     ├── tickets/
     │   ├── index.ts
     │   ├── index.test.ts
@@ -75,6 +84,10 @@ test files themselves.
 - `src/extensions/` contains reusable code such as project discovery,
   configuration, document storage, and the dependency graph. Shared modules
   are independent of command registration and CLI output.
+- `src/extensions/documents/` reads Markdown files in filename order, parses
+  and serializes leading metadata comments, and writes complete documents
+  atomically. Ticket and project code supplies the metadata marker, validates
+  its fields, and chooses which directories and files to use.
 
 ## Extension layout
 

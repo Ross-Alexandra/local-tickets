@@ -1,4 +1,4 @@
-import { DocumentMetadataError, isTimestamp, parseDocumentMetadata } from '../document-metadata/index.ts';
+import { DocumentMetadataError, isTimestamp, parseDocumentMetadata } from '../documents/index.ts';
 import { TICKET_METADATA_MARKER } from './config.ts';
 import { isTicketStatus, TicketStatus, type Ticket } from './types.ts';
 
@@ -10,10 +10,22 @@ export const ticketStatusChoices = new Intl.ListFormat('en', { type: 'disjunctio
  * @throws If the document lacks valid metadata.
  */
 export function parseTicket(document: string, sourcePath: string): Ticket {
+  return parseTicketWithMetadata(document, sourcePath).ticket;
+}
+
+/**
+ * Parse a ticket and retain the raw metadata for rewrites that preserve extra fields.
+ * @throws If the document lacks valid metadata.
+ */
+export function parseTicketWithMetadata(document: string, sourcePath: string): {
+  ticket: Ticket;
+  metadata: Record<string, unknown>;
+} {
   try {
     const { metadata, body } = parseDocumentMetadata(document, TICKET_METADATA_MARKER);
+    const ticket = { ...parseMetadata(metadata), sourcePath, body };
 
-    return { ...parseMetadata(metadata), sourcePath, body };
+    return { ticket, metadata };
   } catch (cause) {
     if (!(cause instanceof DocumentMetadataError)) throw cause;
 

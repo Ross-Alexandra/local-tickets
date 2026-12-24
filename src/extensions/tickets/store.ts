@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync, type Dirent } from 'node:fs';
-import { join } from 'node:path';
 import type { ProjectContext } from '../config/index.ts';
+import { readMarkdownDocuments } from '../documents/index.ts';
 import { parseTicket } from './parser.ts';
 import type { Ticket } from './types.ts';
 
@@ -14,29 +13,12 @@ export function loadTickets(
 ): readonly Ticket[] {
   const tickets = readTicketDirectory(ticketsDirectory);
   if (retention?.tickets.strategy === 'archive') {
-    return tickets.concat(readTicketDirectory(retention.tickets.directory, true));
+    return tickets.concat(readTicketDirectory(retention.tickets.directory, { allowMissing: true }));
   }
 
   return tickets;
 }
 
-function readTicketDirectory(directory: string, allowMissing = false): Ticket[] {
-  let entries: Dirent[];
-  try {
-    entries = readdirSync(directory, { withFileTypes: true });
-  } catch (cause) {
-    if (allowMissing && typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'ENOENT') return [];
-
-    throw cause;
-  }
-
-  const filenames = entries
-    .filter(entry => entry.isFile() && entry.name.endsWith('.md'))
-    .map(entry => entry.name)
-    .sort();
-
-  return filenames.map(filename => {
-    const sourcePath = join(directory, filename);
-    return parseTicket(readFileSync(sourcePath, 'utf8'), sourcePath);
-  });
+function readTicketDirectory(directory: string, options?: { allowMissing?: boolean }): Ticket[] {
+  return Array.from(readMarkdownDocuments(directory, options), ({ sourcePath, text }) => parseTicket(text, sourcePath));
 }

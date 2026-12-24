@@ -1,13 +1,12 @@
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import type { ProjectContext } from '../config/index.ts';
-import { parseDocumentMetadata } from '../document-metadata/index.ts';
+import { writeDocumentFile, type DocumentWriteOptions } from '../documents/index.ts';
 import { loadProjectCatalog, resolveTicketCreationProject } from '../projects/index.ts';
-import { writeTicketFile } from './atomic-write.ts';
-import { TICKET_METADATA_MARKER, TICKET_TRANSITION_SOURCES } from './config.ts';
+import { TICKET_TRANSITION_SOURCES } from './config.ts';
 import { buildTicketGraph } from './graph.ts';
 import { allocateTicketId, ticketFilename } from './identifiers.ts';
-import { parseTicket } from './parser.ts';
+import { parseTicket, parseTicketWithMetadata } from './parser.ts';
 import { serializeTicket } from './serializer.ts';
 import { loadTickets } from './store.ts';
 import type { NewTicket, Ticket, TicketChanges, TicketMutation, TicketStatus } from './types.ts';
@@ -73,15 +72,14 @@ function writeTicketUpdate(
   if (!stat.isFile()) throw new Error(`Expected a regular ticket file at ${JSON.stringify(sourcePath)}.`);
 
   const original = readFileSync(destination, 'utf8');
-  const { metadata } = parseDocumentMetadata(original, TICKET_METADATA_MARKER);
-  const current = parseTicket(original, sourcePath);
+  const { ticket: current, metadata } = parseTicketWithMetadata(original, sourcePath);
   if (current.id !== id) throw new Error(`Ticket ID changed at ${JSON.stringify(sourcePath)}. Retry with the current ID.`);
 
   const document = serializeTicket({ ...current, ...getChanges(current), id }, metadata);
   const ticket = parseTicket(document, sourcePath);
   const graph = buildTicketGraph(tickets.map(candidate => candidate.id === id ? ticket : candidate), catalog);
 
-  writeTicketFile(destination, document, stat.mode & 0o777);
+  writeTicketFile(destination, document, { replacementMode: stat.mode & 0o777 });
 
   return { ticket, graph };
 }
@@ -94,4 +92,13 @@ function resolveTicketDestination(context: ProjectContext, sourcePath: string): 
   }
 
   return join(directory, basename(sourcePath));
+}
+
+function writeTicketFile(destination: string, document: string, options?: DocumentWriteOptions): void {
+  try {
+    writeDocumentFile(destination, document, options);
+  } catch (cause) {
+    const detail = cause instanceof Error ? cause.message : String(cause);
+    throw new Error(`Could not write ticket at ${JSON.stringify(destination)}. ${detail}`, { cause });
+  }
 }

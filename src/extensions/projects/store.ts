@@ -1,6 +1,5 @@
-import { readdirSync, readFileSync, type Dirent } from 'node:fs';
-import { join } from 'node:path';
 import type { ProjectContext } from '../config/index.ts';
+import { readMarkdownDocuments } from '../documents/index.ts';
 import { buildProjectCatalog, indexProjectById } from './catalog.ts';
 import { parseProject } from './parser.ts';
 import type { ProjectCatalog, StoredProject } from './types.ts';
@@ -28,27 +27,11 @@ export function loadProjects(
 
   const projects = new Map<string, StoredProject>();
   for (const { path, archived } of directories) {
-    for (const filename of listProjectFiles(path, archived)) {
-      const sourcePath = join(path, filename);
-      const project = parseProject(readFileSync(sourcePath, 'utf8'), sourcePath);
+    for (const { sourcePath, text } of readMarkdownDocuments(path, { allowMissing: archived })) {
+      const project = parseProject(text, sourcePath);
       indexProjectById(projects, { ...project, archived });
     }
   }
 
   return [...projects.values()];
-}
-
-function listProjectFiles(directory: string, allowMissing: boolean): string[] {
-  let entries: Dirent[];
-  try {
-    entries = readdirSync(directory, { withFileTypes: true });
-  } catch (cause) {
-    if (allowMissing && typeof cause === 'object' && cause !== null && 'code' in cause && cause.code === 'ENOENT') return [];
-
-    throw cause;
-  }
-
-  return entries.filter(entry => entry.isFile() && entry.name.endsWith('.md'))
-    .map(entry => entry.name)
-    .sort();
 }

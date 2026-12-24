@@ -1,4 +1,5 @@
 import { HTML_COMMENT_CLOSE, HTML_COMMENT_OPEN } from './config.ts';
+import type { ParsedDocument } from './types.ts';
 
 /** A missing or invalid metadata comment. Callers can add document and path context. */
 export class DocumentMetadataError extends Error {}
@@ -7,10 +8,7 @@ export class DocumentMetadataError extends Error {}
  * Read a leading metadata comment with the given marker and retain the text after it verbatim.
  * @throws {DocumentMetadataError} If the comment is missing or does not contain a JSON object.
  */
-export function parseDocumentMetadata(document: string, marker: string): {
-  metadata: Record<string, unknown>;
-  body: string;
-} {
+export function parseDocumentMetadata(document: string, marker: string): ParsedDocument {
   const firstNewline = document.indexOf('\n');
   const firstLine = document.slice(0, firstNewline).replace(/^\uFEFF/u, '').replace(/[ \t]*\r?$/u, '');
   if (firstNewline === -1 || firstLine !== `${HTML_COMMENT_OPEN} ${marker}`) {

@@ -1,4 +1,4 @@
-import { compareTimestamps } from '../document-metadata/index.ts';
+import { compareTimestamps } from '../documents/index.ts';
 import { ProjectStatus, type ProjectCatalog } from '../projects/index.ts';
 import { TicketStatus, type ProjectTicket, type Ticket } from './types.ts';
 

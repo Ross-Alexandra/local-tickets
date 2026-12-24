@@ -1,4 +1,4 @@
-import { DocumentMetadataError, isTimestamp, parseDocumentMetadata } from '../document-metadata/index.ts';
+import { DocumentMetadataError, isTimestamp, parseDocumentMetadata } from '../documents/index.ts';
 import { PROJECT_DEFAULTS, PROJECT_METADATA_MARKER } from './config.ts';
 import { isProjectStatus, ProjectStatus, type Project, type ProjectIdentifiers } from './types.ts';
 

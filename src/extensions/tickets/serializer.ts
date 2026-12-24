@@ -1,4 +1,4 @@
-import { serializeDocumentMetadata } from '../document-metadata/index.ts';
+import { serializeDocumentMetadata } from '../documents/index.ts';
 import { TICKET_METADATA_MARKER } from './config.ts';
 import type { TicketContent } from './types.ts';
 

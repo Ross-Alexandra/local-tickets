@@ -149,6 +149,19 @@ describe('project store', () => {
       `Duplicate project ID "core" in "${first}" and "${second}".`,
     );
   });
+
+  it('reports an earlier duplicate ID before parsing a later malformed file', () => {
+    const first = join(active, 'a.md');
+    const duplicate = join(active, 'b.md');
+    writeFileSync(first, document());
+    writeFileSync(duplicate, document());
+    writeFileSync(join(active, 'c.md'), 'missing metadata');
+
+    expect(() => loadProjects(loadProjectContext({ root }))).toThrow(
+      `Duplicate project ID "core" in "${first}" and "${duplicate}".`,
+    );
+  });
+
   it('loads a validated catalog with archive history and an inferred default', () => {
     mkdirSync(archive);
     const regularPath = join(active, 'core.md');
