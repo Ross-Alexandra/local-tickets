@@ -9,7 +9,7 @@ import { allocateTicketId, ticketFilename } from './identifiers.ts';
 import { parseTicket, parseTicketWithMetadata } from './parser.ts';
 import { serializeTicket } from './serializer.ts';
 import { loadTickets } from './store.ts';
-import type { NewTicket, Ticket, TicketChanges, TicketMutation, TicketStatus } from './types.ts';
+import type { NewTicket, Ticket, TicketChanges, TicketGraph, TicketMutation, TicketStatus } from './types.ts';
 
 /**
  * Allocate an ID, validate the proposed workspace, and atomically create a ticket.
@@ -56,14 +56,38 @@ export function transitionTicket(context: ProjectContext, id: string, status: Ti
   });
 }
 
+/**
+ * Add a prerequisite to a ticket and validate the full workspace before writing.
+ * @throws If the dependency is invalid or the update fails.
+ */
+export function addTicketDependency(context: ProjectContext, id: string, dependency: string): TicketMutation {
+  return writeTicketUpdate(context, id, current => ({ blockedBy: [...current.blockedBy, dependency] }));
+}
+
+/**
+ * Remove a prerequisite from a ticket and validate the full workspace before writing.
+ * @throws If the dependency ticket or edge is missing, or the update fails.
+ */
+export function removeTicketDependency(context: ProjectContext, id: string, dependency: string): TicketMutation {
+  return writeTicketUpdate(context, id, (current, graph) => {
+    if (!graph.byId.has(dependency)) throw new Error(`Unknown ticket ${JSON.stringify(dependency)}.`);
+    if (!current.blockedBy.includes(dependency)) {
+      throw new Error(`Ticket ${JSON.stringify(id)} does not depend on ${JSON.stringify(dependency)}.`);
+    }
+
+    return { blockedBy: current.blockedBy.filter(blocker => blocker !== dependency) };
+  });
+}
+
 function writeTicketUpdate(
   context: ProjectContext,
   id: string,
-  getChanges: (current: Ticket) => TicketChanges,
+  getChanges: (current: Ticket, currentGraph: TicketGraph) => TicketChanges,
 ): TicketMutation {
   const catalog = loadProjectCatalog(context);
   const tickets = loadTickets(context);
-  const existing = buildTicketGraph(tickets, catalog).byId.get(id);
+  const currentGraph = buildTicketGraph(tickets, catalog);
+  const existing = currentGraph.byId.get(id);
   if (existing === undefined) throw new Error(`Unknown ticket ${JSON.stringify(id)}.`);
 
   const { sourcePath } = existing;
@@ -75,7 +99,7 @@ function writeTicketUpdate(
   const { ticket: current, metadata } = parseTicketWithMetadata(original, sourcePath);
   if (current.id !== id) throw new Error(`Ticket ID changed at ${JSON.stringify(sourcePath)}. Retry with the current ID.`);
 
-  const document = serializeTicket({ ...current, ...getChanges(current), id }, metadata);
+  const document = serializeTicket({ ...current, ...getChanges(current, currentGraph), id }, metadata);
   const ticket = parseTicket(document, sourcePath);
   const graph = buildTicketGraph(tickets.map(candidate => candidate.id === id ? ticket : candidate), catalog);
 

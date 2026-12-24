@@ -1,5 +1,6 @@
 import { ArgumentResultKind, type ParsedArguments } from '../../command.ts';
 import type { CommandOptionArguments, CommandOptions } from '../../options.ts';
+import { parseBasePriority } from '../priority-value.ts';
 
 const defaultPriority = 2;
 
@@ -32,8 +33,8 @@ export function parseAddArguments(
   if (id?.trim() === '') return { kind: ArgumentResultKind.error, text: '--id requires a nonblank ticket ID.' };
   if (project?.trim() === '') return { kind: ArgumentResultKind.error, text: '--project requires a nonblank project ID.' };
 
-  const priority = values.priority === undefined ? defaultPriority : Number(values.priority);
-  if (values.priority !== undefined && (!/^[0-9]+$/u.test(values.priority) || !Number.isSafeInteger(priority))) {
+  const priority = values.priority === undefined ? defaultPriority : parseBasePriority(values.priority);
+  if (priority === undefined) {
     return { kind: ArgumentResultKind.error, text: '--priority must be a non-negative safe integer.' };
   }
 

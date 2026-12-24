@@ -100,7 +100,7 @@ describe('read-only workspace commands', () => {
       stdout: expect.stringMatching(/^Usage: local-tickets ticket <command>[\s\S]*\nCommands:\n/),
       stderr: '',
     });
-    for (const name of ['show', 'list', 'next', 'add', 'start', 'done', 'cancel', 'reopen']) {
+    for (const name of ['show', 'list', 'next', 'add', 'start', 'done', 'cancel', 'reopen', 'priority', 'block', 'unblock']) {
       expect(result.stdout).toMatch(new RegExp(`^  ${name} +\\S`, 'm'));
     }
   });
@@ -339,6 +339,17 @@ describe('ticket mutation commands', () => {
     });
   });
 
+  test.each([
+    ['priority', '<id> <value> [--json]', 'Set a ticket’s base priority'],
+    ['block', '<id> --on <dependency> [options]', 'Make <id> depend on the ticket specified by --on'],
+    ['unblock', '<id> --from <dependency> [options]', 'Remove the dependency of <id> on the ticket specified by --from'],
+  ])('shows the usage and purpose of ticket %s', (command, operands, description) => {
+    const result = runCli(['ticket', command, '--help'], directory);
+    expect(result).toMatchObject({ status: 0, stderr: '' });
+    expect(result.stdout).toContain(`Usage: local-tickets ticket ${command} ${operands}\n`);
+    expect(result.stdout).toContain(description);
+  });
+
   test('creates a valid ticket with the configured ID and a readable template', () => {
     const root = makeMutationWorkspace();
     const nested = join(root, 'work', 'tickets');
@@ -418,6 +429,15 @@ describe('ticket mutation commands', () => {
     [['add', 'New ticket', '--priority=1.5'], 'non-negative safe integer'],
     [['add', 'New ticket', '--priority=9007199254740993'], 'non-negative safe integer'],
     [['start'], 'exactly one nonblank ticket ID'],
+    [['priority', 'WORK'], 'a nonblank ticket ID and a priority value'],
+    [['priority', ' ', '2'], 'a nonblank ticket ID and a priority value'],
+    [['priority', 'WORK', '--', '-1'], 'non-negative safe integer'],
+    [['priority', 'WORK', '1.5'], 'non-negative safe integer'],
+    [['priority', 'WORK', '9007199254740992'], 'non-negative safe integer'],
+    [['block', 'WORK'], '--on requires a nonblank dependency ticket ID'],
+    [['block', 'WORK', '--on', ' '], '--on requires a nonblank dependency ticket ID'],
+    [['unblock', '--from', 'DEP'], 'exactly one nonblank ticket ID'],
+    [['unblock', 'WORK'], '--from requires a nonblank dependency ticket ID'],
   ])('rejects invalid arguments %j before workspace discovery', (args, message) => {
     expect(runCli(['ticket', ...args], directory)).toMatchObject({
       status: 1, stdout: '', stderr: expect.stringContaining(message),
@@ -485,6 +505,100 @@ describe('ticket mutation commands', () => {
     }
     expect(readdirSync(tickets).sort()).toEqual(filenames);
     expect(filenames.map(name => readFileSync(join(tickets, name)))).toEqual(before);
+  });
+
+  test('persists priority and cross-project dependencies and refreshes ready views', () => {
+    const root = makeMutationWorkspace();
+    const body = '\r\n\r\n# Hand-edited heading\r\n\r\nKeep **this**.  ';
+    writeProject(root, 'core', { priorityAdjustment: -1 });
+    writeProject(root, 'lab');
+    writeTicket(root, 'core', 'WORK', { priority: 4, blockedBy: ['FINISHED'], note: { author: 'local' } }, body);
+    writeTicket(root, 'lab', 'REVIEW', { priority: 2 });
+    writeTicket(root, 'lab', 'FINISHED', { status: 'done' });
+    const targetPath = join(root, 'work', 'tickets', 'WORK.md');
+    const reviewPath = join(root, 'work', 'tickets', 'REVIEW.md');
+    const reviewBefore = readFileSync(reviewPath);
+    const nextArgs = ['ticket', 'next', '--json'];
+    const listArgs = ['ticket', 'list', '--ready', '--json'];
+
+    expect(JSON.parse(runCli(nextArgs, root).stdout)).toMatchObject({ id: 'REVIEW' });
+    const priority = runCli(['ticket', 'priority', 'WORK', '1', '--json'], root);
+    expect(priority).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(priority.stdout)).toMatchObject({
+      id: 'WORK', priority: 1, priorityAdjustment: -1, effectivePriority: 0, readiness: { state: 'ready' },
+    });
+    expect(JSON.parse(runCli(nextArgs, root).stdout)).toMatchObject({ id: 'WORK' });
+    expect(JSON.parse(runCli(listArgs, root).stdout)).toMatchObject([{ id: 'WORK' }, { id: 'REVIEW' }]);
+
+    const block = runCli(['ticket', 'block', 'WORK', '--on', 'REVIEW', '--json'], root);
+    expect(block).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(block.stdout)).toMatchObject({
+      id: 'WORK', blockedBy: ['FINISHED', 'REVIEW'], readiness: { state: 'blocked', unsatisfiedDependencies: ['REVIEW'] },
+    });
+    expect(JSON.parse(runCli(['ticket', 'show', 'REVIEW', '--json'], root).stdout)).toMatchObject({ blocks: ['WORK'] });
+    expect(JSON.parse(runCli(nextArgs, root).stdout)).toMatchObject({ id: 'REVIEW' });
+    expect(JSON.parse(runCli(listArgs, root).stdout)).toMatchObject([{ id: 'REVIEW' }]);
+
+    const unblock = runCli(['ticket', 'unblock', 'WORK', '--from', 'REVIEW', '--json'], root);
+    expect(unblock).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(unblock.stdout)).toMatchObject({
+      id: 'WORK', priority: 1, blockedBy: ['FINISHED'], readiness: { state: 'ready' },
+    });
+    expect(JSON.parse(runCli(nextArgs, root).stdout)).toMatchObject({ id: 'WORK' });
+    expect(JSON.parse(runCli(listArgs, root).stdout)).toMatchObject([{ id: 'WORK' }, { id: 'REVIEW' }]);
+
+    const text = readFileSync(targetPath, 'utf8');
+    expect(text.endsWith(body)).toBe(true);
+    expect(text).toContain('"note": {\n    "author": "local"\n  }');
+    expect(readFileSync(reviewPath)).toEqual(reviewBefore);
+    expect(readdirSync(join(root, 'work', 'tickets')).sort()).toEqual(['FINISHED.md', 'REVIEW.md', 'WORK.md']);
+    expect(runCli(['validate'], root)).toMatchObject({ status: 0, stderr: '' });
+  });
+
+  test('names both endpoints and reports the dependent ticket’s readiness in human output', () => {
+    const root = makeMutationWorkspace();
+    writeProject(root, 'core');
+    writeTicket(root, 'core', 'WORK');
+    writeTicket(root, 'core', 'REVIEW');
+
+    expect(runCli(['ticket', 'block', 'WORK', '--on', 'REVIEW'], root)).toEqual({
+      status: 0, stderr: '',
+      stdout: '"WORK" now depends on "REVIEW".\nWORK  WORK  (core, blocked, priority 0, adjustment 0, effective 0)\n',
+    });
+    expect(runCli(['ticket', 'unblock', 'WORK', '--from', 'REVIEW'], root)).toEqual({
+      status: 0, stderr: '',
+      stdout: '"WORK" no longer depends on "REVIEW".\nWORK  WORK  (core, ready, priority 0, adjustment 0, effective 0)\n',
+    });
+  });
+
+  test('rejects invalid dependency changes without modifying any ticket files', () => {
+    const root = makeMutationWorkspace();
+    const tickets = join(root, 'work', 'tickets');
+    writeProject(root, 'core');
+    writeProject(root, 'lab');
+    writeTicket(root, 'core', 'A');
+    writeTicket(root, 'lab', 'B', { blockedBy: ['A'] });
+    writeTicket(root, 'core', 'C', { blockedBy: ['B'] });
+    const filenames = ['A.md', 'B.md', 'C.md'];
+    const before = filenames.map(name => readFileSync(join(tickets, name)));
+
+    for (const [args, message] of [
+      [['priority', 'MISSING', '1'], 'Unknown ticket "MISSING".'],
+      [['block', 'MISSING', '--on', 'A'], 'Unknown ticket "MISSING".'],
+      [['block', 'A', '--on', 'MISSING'], 'lists missing dependency "MISSING"'],
+      [['block', 'B', '--on', 'A'], 'lists dependency "A" more than once'],
+      [['block', 'A', '--on', 'A'], 'lists itself in blockedBy'],
+      [['block', 'A', '--on', 'C'], 'Dependency cycle:'],
+      [['unblock', 'MISSING', '--from', 'A'], 'Unknown ticket "MISSING".'],
+      [['unblock', 'A', '--from', 'MISSING'], 'Unknown ticket "MISSING".'],
+      [['unblock', 'A', '--from', 'B'], 'Ticket "A" does not depend on "B".'],
+    ] as const) {
+      expect(runCli(['ticket', ...args, '--json'], root)).toMatchObject({
+        status: 1, stdout: '', stderr: expect.stringContaining(message),
+      });
+      expect(readdirSync(tickets).sort()).toEqual(filenames);
+      expect(filenames.map(name => readFileSync(join(tickets, name)))).toEqual(before);
+    }
   });
 
   test('reports a failed creation write and removes the staging file', () => {

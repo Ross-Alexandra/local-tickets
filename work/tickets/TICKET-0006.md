@@ -3,9 +3,12 @@
   "id": "TICKET-0006",
   "title": "Implement priority and dependency mutation commands",
   "project": "tickets",
-  "status": "open",
+  "status": "done",
   "priority": 1,
-  "blockedBy": ["TICKET-0003", "TICKET-0004"],
+  "blockedBy": [
+    "TICKET-0003",
+    "TICKET-0004"
+  ],
   "createdAt": "2026-12-20T20:00:08Z"
 }
 -->

@@ -58,6 +58,9 @@ node dist/cli.js ticket start CORE-0001
 node dist/cli.js ticket done CORE-0001
 node dist/cli.js ticket reopen CORE-0001
 node dist/cli.js ticket cancel CORE-0001
+node dist/cli.js ticket priority CORE-0002 1
+node dist/cli.js ticket block CORE-0002 --on LAB-0001
+node dist/cli.js ticket unblock CORE-0002 --from LAB-0001
 ```
 
 `ticket add` creates an open ticket with an acceptance-criteria template and a
@@ -79,6 +82,13 @@ Lifecycle commands preserve the Markdown body. Dependencies are satisfied
 only while the referenced ticket is `done`. Reopening a ticket in a closed
 project requires reopening the project first.
 
+`ticket priority` sets the ticket's base priority using the same non-negative
+safe integer range as `ticket add`. In the example, `--on LAB-0001` makes
+`CORE-0002` depend on `LAB-0001`, and `--from LAB-0001` removes that
+dependency from `CORE-0002`. Dependencies can cross projects. Both commands
+validate the full dependency graph and report the updated ticket's readiness.
+`ticket unblock` requires the dependency to exist on the specified ticket.
+
 ### JSON output and exit status
 
 `--json` writes one newline-terminated JSON value to stdout.
@@ -89,7 +99,7 @@ project requires reopening the project first.
 | `ticket list` | Array of ticket summaries in priority order. An empty list is `[]`. |
 | `ticket next` | One ticket summary, or `null` when no ticket qualifies. |
 | `ticket show` | One ticket summary with a `body` string containing the exact Markdown after the metadata comment. |
-| `ticket add`, `ticket start`, `ticket done`, `ticket cancel`, `ticket reopen` | One ticket summary for the committed change. |
+| `ticket add`, `ticket start`, `ticket done`, `ticket cancel`, `ticket reopen`, `ticket priority`, `ticket block`, `ticket unblock` | One ticket summary for the committed change. |
 
 A ticket summary contains the strings `id`, `title`, `project`, `status`, and
 `createdAt`, plus the numeric fields `priority` (base priority),
