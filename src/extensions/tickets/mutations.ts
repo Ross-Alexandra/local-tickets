@@ -4,13 +4,13 @@ import type { ProjectContext } from '../config/index.ts';
 import { parseDocumentMetadata } from '../document-metadata/index.ts';
 import { loadProjectCatalog, resolveTicketCreationProject } from '../projects/index.ts';
 import { writeTicketFile } from './atomic-write.ts';
-import { TICKET_METADATA_MARKER } from './config.ts';
+import { TICKET_METADATA_MARKER, TICKET_TRANSITION_SOURCES } from './config.ts';
 import { buildTicketGraph } from './graph.ts';
 import { allocateTicketId, ticketFilename } from './identifiers.ts';
 import { parseTicket } from './parser.ts';
 import { serializeTicket } from './serializer.ts';
 import { loadTickets } from './store.ts';
-import type { NewTicket, TicketChanges, TicketMutation } from './types.ts';
+import type { NewTicket, Ticket, TicketChanges, TicketMutation, TicketStatus } from './types.ts';
 
 /**
  * Allocate an ID, validate the proposed workspace, and atomically create a ticket.
@@ -38,6 +38,30 @@ export function createTicket(context: ProjectContext, contents: NewTicket): Tick
  * @throws If the ticket is missing or the proposed document, graph, or write fails.
  */
 export function updateTicket(context: ProjectContext, id: string, changes: TicketChanges): TicketMutation {
+  return writeTicketUpdate(context, id, () => changes);
+}
+
+/**
+ * Apply a lifecycle transition to the current ticket and validate the resulting workspace.
+ * @throws If the source status is invalid or the update fails.
+ */
+export function transitionTicket(context: ProjectContext, id: string, status: TicketStatus): TicketMutation {
+  return writeTicketUpdate(context, id, current => {
+    const allowed: readonly TicketStatus[] = TICKET_TRANSITION_SOURCES[status];
+    if (!allowed.includes(current.status)) {
+      const sources = new Intl.ListFormat('en', { type: 'disjunction' }).format(allowed);
+      throw new Error(`Cannot change ticket ${JSON.stringify(id)} from ${current.status} to ${status}. Expected ${sources}.`);
+    }
+
+    return { status };
+  });
+}
+
+function writeTicketUpdate(
+  context: ProjectContext,
+  id: string,
+  getChanges: (current: Ticket) => TicketChanges,
+): TicketMutation {
   const catalog = loadProjectCatalog(context);
   const tickets = loadTickets(context);
   const existing = buildTicketGraph(tickets, catalog).byId.get(id);
@@ -53,7 +77,7 @@ export function updateTicket(context: ProjectContext, id: string, changes: Ticke
   const current = parseTicket(original, sourcePath);
   if (current.id !== id) throw new Error(`Ticket ID changed at ${JSON.stringify(sourcePath)}. Retry with the current ID.`);
 
-  const document = serializeTicket({ ...current, ...changes, id }, metadata);
+  const document = serializeTicket({ ...current, ...getChanges(current), id }, metadata);
   const ticket = parseTicket(document, sourcePath);
   const graph = buildTicketGraph(tickets.map(candidate => candidate.id === id ? ticket : candidate), catalog);
 

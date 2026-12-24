@@ -3,9 +3,12 @@
   "id": "TICKET-0005",
   "title": "Implement ticket creation and lifecycle commands",
   "project": "tickets",
-  "status": "open",
+  "status": "done",
   "priority": 1,
-  "blockedBy": ["TICKET-0003", "TICKET-0004"],
+  "blockedBy": [
+    "TICKET-0003",
+    "TICKET-0004"
+  ],
   "createdAt": "2026-12-20T20:00:07Z"
 }
 -->

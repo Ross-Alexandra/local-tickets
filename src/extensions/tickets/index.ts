@@ -1,5 +1,5 @@
 export { loadTickets } from './store.ts';
-export { createTicket, updateTicket } from './mutations.ts';
+export { createTicket, transitionTicket, updateTicket } from './mutations.ts';
 export { parseTicket, ticketStatusChoices } from './parser.ts';
 export { serializeTicket } from './serializer.ts';
 export { compareTicketPriority, filterActiveProjectTickets, resolveTicketProjects } from './selection.ts';

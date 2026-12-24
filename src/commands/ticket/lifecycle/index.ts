@@ -1,0 +1,28 @@
+import { TicketStatus, transitionTicket } from '../../../extensions/tickets/index.ts';
+import { defineCommand } from '../../command.ts';
+import { runTicketMutation } from '../mutation.ts';
+import { lifecycleOptions, parseLifecycleArguments } from './arguments.ts';
+
+/** Move an open ticket to doing. */
+export const startCommand = defineLifecycleCommand('start', 'Start an open ticket', TicketStatus.doing);
+
+/** Move a ticket in progress to done. */
+export const doneCommand = defineLifecycleCommand('done', 'Complete a ticket in progress', TicketStatus.done);
+
+/** Cancel an open ticket or a ticket in progress. */
+export const cancelCommand = defineLifecycleCommand('cancel', 'Cancel a ticket', TicketStatus.cancelled);
+
+/** Move a completed or cancelled ticket back to open. */
+export const reopenCommand = defineLifecycleCommand('reopen', 'Reopen a done or cancelled ticket', TicketStatus.open);
+
+function defineLifecycleCommand(name: string, description: string, status: TicketStatus) {
+  return defineCommand({
+    description,
+    usage: `ticket ${name} <id>`,
+    options: lifecycleOptions,
+    parseArguments: args => parseLifecycleArguments(args, name),
+    run({ id, json }, context) {
+      return runTicketMutation(context, json, projectContext => transitionTicket(projectContext, id, status));
+    },
+  });
+}

@@ -50,6 +50,35 @@ List order and next selection use ascending effective priority, oldest
 `createdAt` instant, then lexicographic ID. Only open tickets whose
 dependencies are all done qualify for `ticket next`.
 
+## Create and update tickets
+
+```sh
+node dist/cli.js ticket add "Add document autosave" --project core --priority 1
+node dist/cli.js ticket start CORE-0001
+node dist/cli.js ticket done CORE-0001
+node dist/cli.js ticket reopen CORE-0001
+node dist/cli.js ticket cancel CORE-0001
+```
+
+`ticket add` creates an open ticket with an acceptance-criteria template and a
+heading based on the supplied title. Use a nonblank, single-line title. Base
+priority defaults to `2` and accepts non-negative safe integers. The project
+allocates the ID unless you supply a workspace-unique `--id ID`. With no
+`--project`, creation uses the sole non-closed project or the configured
+default. When neither rule supplies a project, pass `--project ID`. The
+selected project must be active.
+
+| Command | Current status | New status |
+| --- | --- | --- |
+| `ticket start <id>` | `open` | `doing` |
+| `ticket done <id>` | `doing` | `done` |
+| `ticket cancel <id>` | `open` or `doing` | `cancelled` |
+| `ticket reopen <id>` | `done` or `cancelled` | `open` |
+
+Lifecycle commands preserve the Markdown body. Dependencies are satisfied
+only while the referenced ticket is `done`. Reopening a ticket in a closed
+project requires reopening the project first.
+
 ### JSON output and exit status
 
 `--json` writes one newline-terminated JSON value to stdout.
@@ -60,6 +89,7 @@ dependencies are all done qualify for `ticket next`.
 | `ticket list` | Array of ticket summaries in priority order. An empty list is `[]`. |
 | `ticket next` | One ticket summary, or `null` when no ticket qualifies. |
 | `ticket show` | One ticket summary with a `body` string containing the exact Markdown after the metadata comment. |
+| `ticket add`, `ticket start`, `ticket done`, `ticket cancel`, `ticket reopen` | One ticket summary for the committed change. |
 
 A ticket summary contains the strings `id`, `title`, `project`, `status`, and
 `createdAt`, plus the numeric fields `priority` (base priority),

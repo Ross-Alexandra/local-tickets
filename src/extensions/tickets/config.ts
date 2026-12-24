@@ -1,5 +1,15 @@
+import { TicketStatus } from './types.ts';
+
 /** Marker on the first line of a ticket's metadata comment. */
 export const TICKET_METADATA_MARKER = 'local-tickets';
+
+/** Allowed source statuses by lifecycle transition destination. */
+export const TICKET_TRANSITION_SOURCES = {
+  [TicketStatus.open]: [TicketStatus.done, TicketStatus.cancelled],
+  [TicketStatus.doing]: [TicketStatus.open],
+  [TicketStatus.done]: [TicketStatus.doing],
+  [TicketStatus.cancelled]: [TicketStatus.open, TicketStatus.doing],
+} as const;
 
 /** Digits used by the numeric identifier strategy. */
 export const NUMERIC_ALPHABET = '0123456789';

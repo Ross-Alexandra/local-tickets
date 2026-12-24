@@ -1,6 +1,6 @@
 import type { ProjectTicket, TicketGraph } from '../../extensions/tickets/index.ts';
 
-/** Build the public ticket summary used by show, list, and next. */
+/** Build the public summary for a ticket in the validated graph. */
 export function ticketSummary(ticket: ProjectTicket, graph: TicketGraph) {
   const { id, title, project, status, priority, priorityAdjustment, effectivePriority, createdAt } = ticket;
   const readiness = graph.readiness.get(id);
