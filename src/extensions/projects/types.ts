@@ -43,3 +43,20 @@ export interface ProjectCatalog {
   readonly byId: ReadonlyMap<string, StoredProject>;
   readonly defaultProject: StoredProject | undefined;
 }
+
+/** Inputs for a new planned project. The title and ticket prefix may be derived from its ID. */
+export interface NewProject {
+  readonly id: string;
+  readonly title?: string;
+  readonly prefix?: string;
+  readonly createdAt: string;
+}
+
+/** The committed project and validated catalog that includes it. */
+export interface ProjectMutation {
+  readonly project: StoredProject;
+  readonly catalog: ProjectCatalog;
+}
+
+/** The explicit lifecycle operations that change a project's status. */
+export type ProjectTransition = 'start' | 'close' | 'reopen';

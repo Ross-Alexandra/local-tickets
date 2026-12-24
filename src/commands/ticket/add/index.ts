@@ -1,3 +1,4 @@
+import { documentTitleHeading } from '../../../extensions/documents/index.ts';
 import { createTicket, TicketStatus } from '../../../extensions/tickets/index.ts';
 import { defineCommand } from '../../command.ts';
 import { runTicketMutation } from '../mutation.ts';
@@ -23,8 +24,5 @@ export const addCommand = defineCommand({
 });
 
 function initialBody(title: string): string {
-  // Escape Markdown syntax so the heading displays the title literally.
-  const heading = title.replace(/[\\`*_[\]<>&#~]/gu, character => `\\${character}`);
-
-  return `\n\n# ${heading}\n\nDescribe the work to be done.\n\n## Acceptance criteria\n\n- [ ] Describe what must be true when the work is complete.\n`;
+  return `\n\n${documentTitleHeading(title)}\n\nDescribe the work to be done.\n\n## Acceptance criteria\n\n- [ ] Describe what must be true when the work is complete.\n`;
 }

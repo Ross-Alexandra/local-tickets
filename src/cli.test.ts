@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -618,6 +618,243 @@ describe('ticket mutation commands', () => {
   });
 });
 
+describe('project lifecycle commands', () => {
+  test('registers the project group and all six commands outside a workspace', () => {
+    const group = runCli(['project', '--help'], directory);
+    expect(group).toMatchObject({ status: 0, stderr: '', stdout: expect.stringContaining('Usage: local-tickets project <command>') });
+    for (const subcommand of ['add', 'show', 'list', 'start', 'close', 'reopen']) {
+      expect(group.stdout).toMatch(new RegExp(`^  ${subcommand} +\\S`, 'm'));
+      expect(runCli(['help', 'project', subcommand], directory)).toMatchObject({
+        status: 0, stderr: '', stdout: expect.stringContaining(`Usage: local-tickets project ${subcommand}`),
+      });
+    }
+  });
+
+  test('adds a planned project with a literal title heading and a closing summary section', () => {
+    const root = makeMutationWorkspace();
+    const result = runCli(['project', 'add', 'core', '--title', '  Core *work*  ', '--prefix', 'TASK', '--json'], root);
+    const summary = {
+      id: 'core',
+      title: 'Core *work*',
+      status: 'planned',
+      default: true,
+      priorityAdjustment: 0,
+      identifiers: { strategy: 'sequential', prefix: 'TASK', padding: 4 },
+      createdAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
+      archived: false,
+    };
+    expect(result).toMatchObject({ status: 0, stderr: '' });
+    expect(result.stdout.endsWith('\n')).toBe(true);
+    expect(JSON.parse(result.stdout)).toEqual(summary);
+
+    const path = join(root, 'work', 'projects', 'core.md');
+    expect(readFileSync(path, 'utf8')).toContain('"title": "Core *work*"');
+    const show = runCli(['project', 'show', 'core', '--json'], root);
+    expect(show).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(show.stdout)).toEqual({
+      ...summary,
+      body: expect.stringMatching(/^\n\n# Core \\\*work\\\*\n[\s\S]*\n## Closing summary\n$/),
+    });
+    expect(runCli(['project', 'show', 'core'], root).stdout).toContain('core  Core *work*  (planned, default)\n');
+    expect(runCli(['project', 'add', 'lab', '--json'], root).stdout).toContain('"title":"lab"');
+    expect(runCli(['project', 'show', 'lab', '--json'], root).stdout).toContain('"prefix":"LAB"');
+  });
+
+  test.each([
+    [['add'], 'requires exactly one nonblank project ID'],
+    [['add', 'CORE', '--title', ' '], 'title must be nonblank and single-line'],
+    [['add', 'CORE', '--title', 'Too\nmany lines'], 'title must be nonblank and single-line'],
+    [['add', 'CORE', '--prefix', ' '], '--prefix must be nonblank'],
+    [['list', '--active', '--all'], 'Choose only one'],
+    [['list', '--active', '--planned'], 'Choose only one'],
+    [['list', 'extra'], 'takes no positional arguments'],
+    [['show'], 'requires exactly one nonblank project ID'],
+    [['close', ''], 'requires exactly one nonblank project ID'],
+  ])('validates arguments before loading the workspace for %j', (args, message) => {
+    expect(runCli(['project', ...args], directory)).toMatchObject({
+      status: 1, stdout: '', stderr: expect.stringContaining(message),
+    });
+  });
+
+  test('lists projects by status and ID across regular and archive directories', () => {
+    const root = makeMutationWorkspace();
+    const archive = addProjectArchive(root);
+    writeProject(root, 'zeta');
+    writeProject(root, 'beta');
+    writeProject(root, 'future', { status: 'planned' });
+    writeProject(root, 'alpha', { status: 'closed', closedAt: createdAt });
+    renameSync(join(root, 'work', 'projects', 'alpha.md'), join(archive, 'alpha.md'));
+    writeProject(root, 'legacy', { status: 'closed', closedAt: createdAt });
+
+    for (const [opts, ids] of [
+      [[], ['beta', 'zeta']],
+      [['--active'], ['beta', 'zeta']],
+      [['--planned'], ['future']],
+      [['--closed'], ['alpha', 'legacy']],
+      [['--all'], ['alpha', 'beta', 'future', 'legacy', 'zeta']],
+    ] as const) {
+      const result = runCli(['project', 'list', ...opts, '--json'], root);
+      expect(result).toMatchObject({ status: 0, stderr: '' });
+      expect(JSON.parse(result.stdout)).toMatchObject(ids.map(id => ({ id })));
+    }
+
+    const show = runCli(['project', 'show', 'alpha', '--json'], root);
+    expect(JSON.parse(show.stdout)).toMatchObject({ id: 'alpha', status: 'closed', archived: true, closedAt: createdAt });
+    expect(runCli(['project', 'show', 'missing'], root)).toMatchObject({
+      status: 1, stdout: '', stderr: expect.stringContaining('Unknown project "missing"'),
+    });
+    expect(runCli(['project', 'start', 'missing'], root)).toMatchObject({
+      status: 1, stdout: '', stderr: expect.stringContaining('Unknown project "missing"'),
+    });
+    expect(runCli(['project', 'list', '--json'], makeMutationWorkspace()).stdout).toBe('[]\n');
+    expect(runCli(['project', 'list'], makeMutationWorkspace()).stdout).toBe('No matching projects.\n');
+
+    const archivedPath = join(archive, 'alpha.md');
+    const original = readFileSync(archivedPath);
+    expect(runCli(['project', 'reopen', 'alpha'], root)).toMatchObject({
+      status: 1, stdout: '', stderr: expect.stringContaining('Move it to the regular project directory first.'),
+    });
+    expect(readFileSync(archivedPath)).toEqual(original);
+  });
+
+  test('refuses duplicate IDs, prefixes, unsafe filenames, and occupied destinations', () => {
+    const root = makeMutationWorkspace();
+    const archive = addProjectArchive(root);
+    const projects = join(root, 'work', 'projects');
+    writeProject(root, 'core');
+    writeProject(root, 'legacy', { status: 'closed', closedAt: createdAt });
+    renameSync(join(projects, 'legacy.md'), join(archive, 'legacy.md'));
+    mkdirSync(join(projects, 'occupied.md'));
+    const original = readFileSync(join(projects, 'core.md'));
+    for (const [args, message] of [
+      [['core'], 'Duplicate project ID "core"'],
+      [['legacy'], 'Duplicate project ID "legacy"'],
+      [['lab', '--prefix', 'CORE'], 'Duplicate identifiers.prefix "CORE"'],
+      [['lab', '--prefix', 'LEGACY'], 'Duplicate identifiers.prefix "LEGACY"'],
+      [['../escape'], 'cannot be used as a project filename'],
+      [['CON'], 'cannot be used as a project filename'],
+      [['lab', '--prefix', 'bad/prefix'], 'cannot be used in a ticket filename'],
+      [['occupied'], 'Could not write project'],
+    ] as const) {
+      expect(runCli(['project', 'add', ...args, '--json'], root)).toMatchObject({
+        status: 1, stdout: '', stderr: expect.stringContaining(message),
+      });
+    }
+    expect(readdirSync(projects).sort()).toEqual(['core.md', 'occupied.md']);
+    expect(readFileSync(join(projects, 'core.md'))).toEqual(original);
+  });
+
+  test.each([
+    ['start', 'active'], ['start', 'closed'],
+    ['close', 'planned'], ['close', 'closed'],
+    ['reopen', 'planned'], ['reopen', 'active'],
+  ])('refuses to %s a project from %s without writing', (command, status) => {
+    const root = makeMutationWorkspace();
+    writeProject(root, 'core', { status, ...(status === 'closed' ? { closedAt: createdAt } : {}) });
+    const path = join(root, 'work', 'projects', 'core.md');
+    const original = readFileSync(path);
+    expect(runCli(['project', command, 'core'], root)).toMatchObject({
+      status: 1, stdout: '', stderr: expect.stringContaining(`Cannot ${command} project "core" from ${status}`),
+    });
+    expect(readFileSync(path)).toEqual(original);
+  });
+
+  test('refuses to close implicit and explicit defaults until another default is selected', () => {
+    const root = makeMutationWorkspace();
+    const path = join(root, 'work', 'projects', 'core.md');
+    writeProject(root, 'core');
+    for (const isExplicit of [false, true]) {
+      if (isExplicit) {
+        writeProject(root, 'core', { default: true });
+        writeProject(root, 'lab');
+      }
+
+      const original = readFileSync(path);
+      expect(runCli(['project', 'close', 'core', '--json'], root)).toMatchObject({
+        status: 1, stdout: '', stderr: expect.stringContaining('Cannot close default project "core"'),
+      });
+      expect(readFileSync(path)).toEqual(original);
+    }
+
+    writeProject(root, 'core');
+    writeProject(root, 'lab', { default: true });
+    const result = runCli(['project', 'close', 'core', '--json'], root);
+    expect(result).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(result.stdout)).toMatchObject({ id: 'core', status: 'closed', default: false });
+  });
+
+  test('only closes explicitly after terminal work and reopens without changing project content or ticket IDs', () => {
+    const root = makeMutationWorkspace();
+    const archive = addProjectArchive(root);
+    const ticketArchive = join(archive, '..', 'tickets');
+    mkdirSync(ticketArchive);
+    const projectFile = join(root, 'work', 'projects', 'custom-name.md');
+    const body = '\r\n\r\nCustom **Markdown**.\r\n\r\n## Closing summary\r\n\r\nHuman notes';
+    const metadata = {
+      id: 'core', title: 'Core', status: 'planned', createdAt,
+      identifiers: { prefix: 'CORE' }, custom: { notes: 'Preserve --> as data.' },
+    };
+    writeFileSync(projectFile, metadataComment('local-tickets-project', metadata) + body);
+    chmodSync(projectFile, 0o640);
+    const originalMode = statSync(projectFile).mode;
+    writeProject(root, 'lab', { default: true });
+    const start = runCli(['project', 'start', 'core', '--json'], root);
+    expect(start).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(start.stdout)).toMatchObject({ id: 'core', status: 'active' });
+
+    writeTicket(root, 'core', 'CORE-0001');
+    writeTicket(root, 'core', 'CORE-0002', { status: 'cancelled' });
+    renameSync(join(root, 'work', 'tickets', 'CORE-0002.md'), join(ticketArchive, 'CORE-0002.md'));
+    writeTicket(root, 'lab', 'LAB-0001', { blockedBy: ['CORE-0001'] });
+    const original = readFileSync(projectFile);
+    expect(runCli(['project', 'close', 'core', '--json'], root)).toMatchObject({
+      status: 1, stdout: '', stderr: expect.stringContaining('is open in closed project "core"'),
+    });
+    expect(readFileSync(projectFile)).toEqual(original);
+    expect(runCli(['ticket', 'start', 'CORE-0001'], root).status).toBe(0);
+    expect(runCli(['project', 'close', 'core', '--json'], root)).toMatchObject({
+      status: 1, stdout: '', stderr: expect.stringContaining('is doing in closed project "core"'),
+    });
+    expect(readFileSync(projectFile)).toEqual(original);
+
+    expect(runCli(['ticket', 'done', 'CORE-0001'], root).status).toBe(0);
+    const show = () => runCli(['project', 'show', 'core', '--json'], root).stdout;
+    expect(JSON.parse(show())).toMatchObject({ status: 'active', body });
+    const tickets = ['CORE-0001', 'LAB-0001'].map(id => join(root, 'work', 'tickets', id + '.md'));
+    tickets.push(join(ticketArchive, 'CORE-0002.md'));
+    const snapshots = tickets.map(path => readFileSync(path));
+
+    const close = runCli(['project', 'close', 'core', '--json'], root);
+    expect(close).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(close.stdout)).toMatchObject({
+      status: 'closed', closedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
+    });
+    expect(JSON.parse(show())).toMatchObject({ status: 'closed', body });
+    expect(runCli(['ticket', 'add', 'Later work', '--project', 'core'], root).status).toBe(1);
+
+    const reopen = runCli(['project', 'reopen', 'core', '--json'], root);
+    expect(reopen).toMatchObject({ status: 0, stderr: '' });
+    const reopened: unknown = JSON.parse(reopen.stdout);
+    expect(reopened).toMatchObject({ id: 'core', status: 'active' });
+    expect(reopened).not.toHaveProperty('closedAt');
+    expect(statSync(projectFile).mode).toBe(originalMode);
+    const revised = readFileSync(projectFile, 'utf8');
+    expect(revised.endsWith(body)).toBe(true);
+    const stored: unknown = JSON.parse(revised.slice(revised.indexOf('\n') + 1, revised.indexOf('\n-->')));
+    expect(stored).toEqual({ ...metadata, status: 'active' });
+    expect(tickets.map(path => readFileSync(path))).toEqual(snapshots);
+
+    writeProject(root, 'lab');
+    writeFileSync(projectFile, metadataComment('local-tickets-project', {
+      ...metadata, status: 'active', default: true,
+    }) + body);
+    const newTicket = runCli(['ticket', 'add', 'Later work', '--json'], root);
+    expect(newTicket).toMatchObject({ status: 0, stderr: '' });
+    expect(JSON.parse(newTicket.stdout)).toMatchObject({ id: 'CORE-0003', project: 'core' });
+    expect(runCli(['validate'], root)).toMatchObject({ status: 0, stderr: '' });
+  });
+});
+
 test('validates the bootstrapped backlog from root and a nested directory', () => {
   const root = runCli(['validate'], repo);
   expect(root).toEqual({
@@ -645,6 +882,17 @@ function makeMutationWorkspace() {
   return root;
 }
 
+function addProjectArchive(root: string): string {
+  writeFileSync(join(root, '.local-tickets'), JSON.stringify({
+    schemaVersion: 1,
+    directory: 'work',
+    retention: { tickets: { strategy: 'archive' }, projects: { strategy: 'archive' } },
+  }));
+  const path = join(root, 'work', 'archive', 'projects');
+  mkdirSync(path, { recursive: true });
+  return path;
+}
+
 function writeProject(workspace: string, id: string, fields: Record<string, unknown> = {}) {
   const metadata = { id, title: id, status: 'active', identifiers: { prefix: id.toUpperCase() }, createdAt, ...fields };
   writeFileSync(join(workspace, 'work', 'projects', `${id}.md`), metadataComment('local-tickets-project', metadata));
@@ -662,5 +910,5 @@ function writeTicket(
 }
 
 function metadataComment(marker: string, metadata: Record<string, unknown>): string {
-  return `<!-- ${marker}\n${JSON.stringify(metadata)}\n-->`;
+  return `<!-- ${marker}\n${JSON.stringify(metadata).replaceAll('-->', '--\\u003e')}\n-->`;
 }

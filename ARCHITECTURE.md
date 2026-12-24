@@ -85,9 +85,14 @@ test files themselves.
   configuration, document storage, and the dependency graph. Shared modules
   are independent of command registration and CLI output.
 - `src/extensions/documents/` reads Markdown files in filename order, parses
-  and serializes leading metadata comments, and writes complete documents
-  atomically. Ticket and project code supplies the metadata marker, validates
-  its fields, and chooses which directories and files to use.
+  and serializes leading metadata comments, renders literal title headings,
+  and writes complete documents atomically. It handles portable filenames and
+  prepares safe replacement paths for stored documents. Ticket and project code
+  supplies the metadata marker, validates its fields, and chooses which
+  directories and files to use.
+- `src/extensions/workspace/` assembles the validated project catalog and ticket
+  graph and coordinates project writes that depend on both. The project
+  extension supplies the project lifecycle rules and document format.
 
 ## Extension layout
 

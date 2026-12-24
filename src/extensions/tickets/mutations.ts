@@ -1,11 +1,12 @@
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { join } from 'node:path';
 import type { ProjectContext } from '../config/index.ts';
-import { writeDocumentFile, type DocumentWriteOptions } from '../documents/index.ts';
+import {
+  commitDocument, DocumentPathError, DocumentWriteError, markdownFilename, readDocumentForUpdate, resolveDocumentDestination,
+} from '../documents/index.ts';
 import { loadProjectCatalog, resolveTicketCreationProject } from '../projects/index.ts';
 import { TICKET_TRANSITION_SOURCES } from './config.ts';
 import { buildTicketGraph } from './graph.ts';
-import { allocateTicketId, ticketFilename } from './identifiers.ts';
+import { allocateTicketId } from './identifiers.ts';
 import { parseTicket, parseTicketWithMetadata } from './parser.ts';
 import { serializeTicket } from './serializer.ts';
 import { loadTickets } from './store.ts';
@@ -20,14 +21,16 @@ export function createTicket(context: ProjectContext, contents: NewTicket): Tick
   const project = resolveTicketCreationProject(catalog, contents.project);
   const tickets = loadTickets(context);
   const id = allocateTicketId(buildTicketGraph(tickets, catalog), project, contents.id);
-  const filename = ticketFilename(id);
+  const filename = markdownFilename(id);
+  if (filename === undefined) throw new Error(`Ticket ID ${JSON.stringify(id)} cannot be used as a ticket filename.`);
+
   const sourcePath = join(context.ticketsDirectory, filename);
-  const destination = resolveTicketDestination(context, sourcePath);
+  const destination = withTicketFileContext(() => resolveDocumentDestination(context.directory, sourcePath));
   const document = serializeTicket({ ...contents, id, project: project.id });
   const ticket = parseTicket(document, sourcePath);
   const graph = buildTicketGraph([...tickets, ticket], catalog);
 
-  writeTicketFile(destination, document);
+  withTicketFileContext(() => commitDocument(destination, document));
 
   return { ticket, graph };
 }
@@ -91,38 +94,26 @@ function writeTicketUpdate(
   if (existing === undefined) throw new Error(`Unknown ticket ${JSON.stringify(id)}.`);
 
   const { sourcePath } = existing;
-  const destination = resolveTicketDestination(context, sourcePath);
-  const stat = lstatSync(destination);
-  if (!stat.isFile()) throw new Error(`Expected a regular ticket file at ${JSON.stringify(sourcePath)}.`);
-
-  const original = readFileSync(destination, 'utf8');
-  const { ticket: current, metadata } = parseTicketWithMetadata(original, sourcePath);
+  const { destination, text, replacementMode } =
+    withTicketFileContext(() => readDocumentForUpdate(context.directory, sourcePath));
+  const { value: current, metadata } = parseTicketWithMetadata(text, sourcePath);
   if (current.id !== id) throw new Error(`Ticket ID changed at ${JSON.stringify(sourcePath)}. Retry with the current ID.`);
 
   const document = serializeTicket({ ...current, ...getChanges(current, currentGraph), id }, metadata);
   const ticket = parseTicket(document, sourcePath);
   const graph = buildTicketGraph(tickets.map(candidate => candidate.id === id ? ticket : candidate), catalog);
 
-  writeTicketFile(destination, document, { replacementMode: stat.mode & 0o777 });
+  withTicketFileContext(() => commitDocument(destination, document, { replacementMode }));
 
   return { ticket, graph };
 }
 
-function resolveTicketDestination(context: ProjectContext, sourcePath: string): string {
-  const directory = realpathSync(dirname(sourcePath));
-  const child = relative(context.directory, directory);
-  if (child === '' || child === '..' || child.startsWith(`..${sep}`) || isAbsolute(child)) {
-    throw new Error(`Ticket directory ${JSON.stringify(directory)} must be inside the workspace.`);
-  }
-
-  return join(directory, basename(sourcePath));
-}
-
-function writeTicketFile(destination: string, document: string, options?: DocumentWriteOptions): void {
+function withTicketFileContext<T>(operation: () => T): T {
   try {
-    writeDocumentFile(destination, document, options);
+    return operation();
   } catch (cause) {
-    const detail = cause instanceof Error ? cause.message : String(cause);
-    throw new Error(`Could not write ticket at ${JSON.stringify(destination)}. ${detail}`, { cause });
+    if (!(cause instanceof DocumentPathError || cause instanceof DocumentWriteError)) throw cause;
+
+    throw cause.withResource('Ticket');
   }
 }

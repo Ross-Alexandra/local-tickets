@@ -1,4 +1,6 @@
-import { DocumentMetadataError, isTimestamp, parseDocumentMetadata } from '../documents/index.ts';
+import {
+  DocumentMetadataError, isNonblankString, parseDocumentMetadata, requireNonblankString, requireTimestamp,
+} from '../documents/index.ts';
 import { TICKET_METADATA_MARKER } from './config.ts';
 import { isTicketStatus, TicketStatus, type Ticket } from './types.ts';
 
@@ -10,34 +12,29 @@ export const ticketStatusChoices = new Intl.ListFormat('en', { type: 'disjunctio
  * @throws If the document lacks valid metadata.
  */
 export function parseTicket(document: string, sourcePath: string): Ticket {
-  return parseTicketWithMetadata(document, sourcePath).ticket;
+  return parseTicketWithMetadata(document, sourcePath).value;
 }
 
 /**
  * Parse a ticket and retain the raw metadata for rewrites that preserve extra fields.
  * @throws If the document lacks valid metadata.
  */
-export function parseTicketWithMetadata(document: string, sourcePath: string): {
-  ticket: Ticket;
-  metadata: Record<string, unknown>;
-} {
+export function parseTicketWithMetadata(document: string, sourcePath: string) {
   try {
     const { metadata, body } = parseDocumentMetadata(document, TICKET_METADATA_MARKER);
-    const ticket = { ...parseMetadata(metadata), sourcePath, body };
-
-    return { ticket, metadata };
+    return { value: parseTicketFields(metadata, sourcePath, body), metadata };
   } catch (cause) {
     if (!(cause instanceof DocumentMetadataError)) throw cause;
 
-    throw new Error(`Invalid ticket at ${JSON.stringify(sourcePath)}. ${cause.message}`, { cause });
+    throw cause.withResource('ticket', sourcePath);
   }
 }
 
-function parseMetadata(value: Record<string, unknown>): Omit<Ticket, 'sourcePath' | 'body'> {
-  const { id, title, project, status, priority, blockedBy, createdAt } = value;
-  if (!isNonblankString(id)) throw new DocumentMetadataError('id must be a nonblank string.');
-  if (!isNonblankString(title)) throw new DocumentMetadataError('title must be a nonblank string.');
-  if (!isNonblankString(project)) throw new DocumentMetadataError('project must be a nonblank string.');
+function parseTicketFields(metadata: Record<string, unknown>, sourcePath: string, body: string): Ticket {
+  const { status, priority, blockedBy } = metadata;
+  const id = requireNonblankString(metadata, 'id');
+  const title = requireNonblankString(metadata, 'title');
+  const project = requireNonblankString(metadata, 'project');
   if (!isTicketStatus(status)) {
     throw new DocumentMetadataError(`status must be ${ticketStatusChoices}.`);
   }
@@ -47,13 +44,7 @@ function parseMetadata(value: Record<string, unknown>): Omit<Ticket, 'sourcePath
   if (!Array.isArray(blockedBy) || !blockedBy.every(isNonblankString)) {
     throw new DocumentMetadataError('blockedBy must be an array of nonblank ticket IDs.');
   }
-  if (typeof createdAt !== 'string' || !isTimestamp(createdAt)) {
-    throw new DocumentMetadataError('createdAt must be a valid ISO 8601 timestamp.');
-  }
+  const createdAt = requireTimestamp(metadata, 'createdAt');
 
-  return { id, title, project, status, priority, blockedBy, createdAt };
-}
-
-function isNonblankString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim() !== '';
+  return { id, title, project, status, priority, blockedBy, createdAt, sourcePath, body };
 }

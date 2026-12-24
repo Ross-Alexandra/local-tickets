@@ -1,3 +1,4 @@
+import { normalizeDocumentTitle } from '../../../extensions/documents/index.ts';
 import { ArgumentResultKind, type ParsedArguments } from '../../command.ts';
 import type { CommandOptionArguments, CommandOptions } from '../../options.ts';
 import { parseBasePriority } from '../priority-value.ts';
@@ -24,8 +25,8 @@ interface AddArguments {
 export function parseAddArguments(
   { positionals, values }: CommandOptionArguments<typeof addOptions>,
 ): ParsedArguments<AddArguments> {
-  const [title] = positionals;
-  if (positionals.length !== 1 || title === undefined || title.trim() === '' || /[\r\n\u2028\u2029]/u.test(title)) {
+  const title = normalizeDocumentTitle(positionals[0]);
+  if (positionals.length !== 1 || title === undefined) {
     return { kind: ArgumentResultKind.error, text: 'ticket add requires one nonblank, single-line title.' };
   }
 
@@ -41,7 +42,7 @@ export function parseAddArguments(
   return {
     kind: ArgumentResultKind.parsed,
     values: {
-      title: title.trim(),
+      title,
       priority,
       ...(id === undefined ? {} : { id }),
       ...(project === undefined ? {} : { project }),

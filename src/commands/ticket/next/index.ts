@@ -1,5 +1,6 @@
 import { getReadyTickets } from '../../../extensions/tickets/index.ts';
 import { ArgumentResultKind, defineCommand, reportUsageError } from '../../command.ts';
+import { formatJson } from '../../document-output.ts';
 import { withWorkspace } from '../../workspace.ts';
 import { formatTicketSummary, ticketSummary } from '../output.ts';
 import { resolveProjectScope } from '../project-scope.ts';
@@ -23,7 +24,7 @@ export const nextCommand = defineCommand({
       }
 
       const summary = ticketSummary(ticket, graph);
-      io.stdout(json ? `${JSON.stringify(summary)}\n` : formatTicketSummary(summary));
+      io.stdout(json ? formatJson(summary) : formatTicketSummary(summary));
       return 0;
     });
   },

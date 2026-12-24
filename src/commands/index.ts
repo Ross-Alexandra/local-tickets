@@ -1,5 +1,6 @@
 import type { Command } from './command.ts';
 import { createHelpCommand } from './help/index.ts';
+import { projectCommand } from './project/index.ts';
 import { ticketCommand } from './ticket/index.ts';
 import { validateCommand } from './validate/index.ts';
 import { versionCommand } from './version/index.ts';
@@ -7,6 +8,7 @@ import { versionCommand } from './version/index.ts';
 const registry = new Map<string, Command>([
   ['validate', validateCommand],
   ['ticket', ticketCommand],
+  ['project', projectCommand],
   ['version', versionCommand],
 ]);
 registry.set('help', createHelpCommand(registry));

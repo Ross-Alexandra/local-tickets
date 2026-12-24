@@ -89,7 +89,45 @@ dependency from `CORE-0002`. Dependencies can cross projects. Both commands
 validate the full dependency graph and report the updated ticket's readiness.
 `ticket unblock` requires the dependency to exist on the specified ticket.
 
-### JSON output and exit status
+## Create and manage projects
+
+```sh
+node dist/cli.js project add core --title "Core implementation" --prefix CORE
+node dist/cli.js project show core
+node dist/cli.js project list --planned
+node dist/cli.js project start core
+node dist/cli.js project close core
+node dist/cli.js project reopen core
+```
+
+`project add <id>` creates a planned project. If omitted, `--title` uses the
+ID and `--prefix` uses the uppercased ID. Prefixes must be unique across the
+workspace, including archived projects. The initial Markdown has a title
+heading, completion criteria, and a section for a closing summary.
+
+`project list` shows active projects by default. Use one of `--planned`,
+`--active`, `--closed`, or `--all` to choose a view. List results are ordered
+by project ID. `project show <id>` includes the original Markdown body and
+can show an archived project.
+
+| Command | Current status | New status |
+| --- | --- | --- |
+| `project start <id>` | `planned` | `active` |
+| `project close <id>` | `active` | `closed` |
+| `project reopen <id>` | `closed` | `active` |
+
+Closing requires every ticket in the project to be done or cancelled, including
+archived tickets. Finishing the last ticket leaves the project active until you
+close it explicitly. The current default project is ineligible for closure,
+including the implicit default when there is only one non-closed project.
+Select another non-closed project by setting `"default": true` in its Markdown
+metadata and clear any existing explicit default. If the project is the only
+non-closed one, first add another project. Closing sets `closedAt` and reopening
+clears it. Lifecycle commands preserve the project body and existing ticket
+IDs. To reopen an archived project, first move its Markdown file to the regular
+`projects/` directory.
+
+## JSON output and exit status
 
 `--json` writes one newline-terminated JSON value to stdout.
 
@@ -100,6 +138,9 @@ validate the full dependency graph and report the updated ticket's readiness.
 | `ticket next` | One ticket summary, or `null` when no ticket qualifies. |
 | `ticket show` | One ticket summary with a `body` string containing the exact Markdown after the metadata comment. |
 | `ticket add`, `ticket start`, `ticket done`, `ticket cancel`, `ticket reopen`, `ticket priority`, `ticket block`, `ticket unblock` | One ticket summary for the committed change. |
+| `project list` | Array of project summaries ordered by ID. An empty list is `[]`. |
+| `project show` | One project summary with a `body` string containing the exact Markdown after the metadata comment. |
+| `project add`, `project start`, `project close`, `project reopen` | One project summary for the committed change. |
 
 A ticket summary contains the strings `id`, `title`, `project`, `status`, and
 `createdAt`, plus the numeric fields `priority` (base priority),
@@ -109,6 +150,12 @@ in lexicographic order. The `readiness` object includes a `state` of
 `ready`, `blocked`, `doing`, `done`, or `cancelled`. When `state` is
 `blocked`, it also includes an `unsatisfiedDependencies` array of IDs in
 lexicographic order.
+
+A project summary contains `id`, `title`, `status`, `createdAt`,
+`priorityAdjustment`, and its `identifiers` settings. `default` is true for
+the workspace's effective default, including an implicit default. `archived`
+indicates whether the file is in the project archive. `closedAt` is included
+when present in the metadata.
 
 Successful commands exit with status `0`, including an empty list. A
 `ticket next` with no ready candidate exits with status `2` and writes

@@ -14,3 +14,18 @@ export const TIMESTAMP_PATTERN =
 
 /** Capture the fractional digits of a validated timestamp, omitting trailing zeroes. */
 export const TIMESTAMP_FRACTION_PATTERN = /\.(\d*?[1-9])0*(?=Z|[+-])/;
+
+/** Byte limit for a portable Markdown filename, including the extension. */
+export const MAX_FILENAME_BYTES = 255;
+
+/** Characters to reject in a portable Markdown filename. */
+export const UNSAFE_FILENAME_CHARACTERS = /[<>:"/\\|?*\p{Cc}]/u;
+
+/** Windows device names, including names followed by a file extension. */
+export const WINDOWS_DEVICE_NAME = /^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)/iu;
+
+/** Line breaks disallowed in a new document title. */
+export const TITLE_LINE_BREAK = /[\r\n\u2028\u2029]/u;
+
+/** Markdown syntax that needs escaping in a heading's literal title. */
+export const TITLE_MARKDOWN_SYNTAX = /[\\`*_[\]<>&#~]/gu;

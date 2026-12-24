@@ -1,5 +1,6 @@
 import { compareTicketPriority, TicketStatus } from '../../../extensions/tickets/index.ts';
 import { ArgumentResultKind, defineCommand, reportUsageError } from '../../command.ts';
+import { formatJson } from '../../document-output.ts';
 import { withWorkspace } from '../../workspace.ts';
 import { formatTicketSummary, ticketSummary } from '../output.ts';
 import { resolveProjectScope } from '../project-scope.ts';
@@ -35,7 +36,7 @@ export const listCommand = defineCommand({
         .map(ticket => ticketSummary(ticket, graph));
 
       if (json) {
-        io.stdout(`${JSON.stringify(matches)}\n`);
+        io.stdout(formatJson(matches));
       } else if (matches.length === 0) {
         io.stdout('No matching tickets.\n');
       } else {

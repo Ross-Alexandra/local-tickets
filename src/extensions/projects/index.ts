@@ -1,5 +1,7 @@
 export { buildProjectCatalog, resolveTicketCreationProject } from './catalog.ts';
-export { parseProject } from './parser.ts';
+export { parseProject, parseProjectWithMetadata } from './parser.ts';
 export { loadProjectCatalog, loadProjects } from './store.ts';
 export { ProjectStatus } from './types.ts';
-export type { Project, ProjectCatalog, ProjectIdentifiers, StoredProject } from './types.ts';
+export type { NewProject, Project, ProjectCatalog, ProjectIdentifiers, ProjectMutation, ProjectTransition, StoredProject } from './types.ts';
+export { serializeNewProject } from './serializer.ts';
+export { serializeProjectTransition } from './lifecycle.ts';

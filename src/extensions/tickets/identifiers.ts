@@ -1,9 +1,7 @@
 import { randomInt } from 'node:crypto';
+import { MAX_FILENAME_BYTES } from '../documents/index.ts';
 import type { StoredProject } from '../projects/index.ts';
-import {
-  BASE32_ALPHABET, MAX_FILENAME_BYTES, NUMERIC_ALPHABET, RANDOM_ID_ATTEMPTS,
-  UNSAFE_FILENAME_CHARACTERS, WINDOWS_DEVICE_NAME,
-} from './config.ts';
+import { BASE32_ALPHABET, NUMERIC_ALPHABET, RANDOM_ID_ATTEMPTS } from './config.ts';
 import type { TicketGraph } from './types.ts';
 
 /** Allocate an explicit or generated ID against a validated workspace graph. */
@@ -35,18 +33,6 @@ export function allocateTicketId(graph: TicketGraph, project: StoredProject, exp
   }
 
   throw new Error(`Could not allocate a unique ticket ID for project ${JSON.stringify(project.id)} after ${RANDOM_ID_ATTEMPTS} attempts.`);
-}
-
-/** Form a portable Markdown filename for a newly allocated ticket ID. */
-export function ticketFilename(id: string): string {
-  const filename = `${id}.md`;
-  if (id === '' || id !== id.trim() || id === '.' || id === '..'
-    || UNSAFE_FILENAME_CHARACTERS.test(id) || WINDOWS_DEVICE_NAME.test(filename)
-    || Buffer.byteLength(filename) > MAX_FILENAME_BYTES) {
-    throw new Error(`Ticket ID ${JSON.stringify(id)} cannot be used as a ticket filename.`);
-  }
-
-  return filename;
 }
 
 function nextSequentialId(graph: TicketGraph, projectId: string, prefix: string, padding: number): string {

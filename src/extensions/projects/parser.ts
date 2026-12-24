@@ -1,4 +1,6 @@
-import { DocumentMetadataError, isTimestamp, parseDocumentMetadata } from '../documents/index.ts';
+import {
+  DocumentMetadataError, isNonblankString, parseDocumentMetadata, requireNonblankString, requireTimestamp,
+} from '../documents/index.ts';
 import { PROJECT_DEFAULTS, PROJECT_METADATA_MARKER } from './config.ts';
 import { isProjectStatus, ProjectStatus, type Project, type ProjectIdentifiers } from './types.ts';
 
@@ -9,25 +11,32 @@ const projectStatusChoices = new Intl.ListFormat('en', { type: 'disjunction' }).
  * @throws If the document lacks valid project metadata.
  */
 export function parseProject(document: string, sourcePath: string): Project {
+  return parseProjectWithMetadata(document, sourcePath).value;
+}
+
+/**
+ * Parse a project and retain the raw metadata for lifecycle updates.
+ * @throws If the document lacks valid project metadata.
+ */
+export function parseProjectWithMetadata(document: string, sourcePath: string) {
   try {
     const { metadata, body } = parseDocumentMetadata(document, PROJECT_METADATA_MARKER);
-    return parseProjectFields(metadata, sourcePath, body);
+    return { value: parseProjectFields(metadata, sourcePath, body), metadata };
   } catch (cause) {
     if (!(cause instanceof DocumentMetadataError)) throw cause;
 
-    throw new Error(`Invalid project at ${JSON.stringify(sourcePath)}. ${cause.message}`, { cause });
+    throw cause.withResource('project', sourcePath);
   }
 }
 
 function parseProjectFields(metadata: Record<string, unknown>, sourcePath: string, body: string): Project {
   const {
-    id, title, status, createdAt, closedAt, identifiers,
+    status, identifiers,
     default: isDefault = PROJECT_DEFAULTS.default,
     priorityAdjustment = PROJECT_DEFAULTS.priorityAdjustment,
   } = metadata;
-
-  if (!isNonblankString(id)) throw new DocumentMetadataError('id must be a nonblank string.');
-  if (!isNonblankString(title)) throw new DocumentMetadataError('title must be a nonblank string.');
+  const id = requireNonblankString(metadata, 'id');
+  const title = requireNonblankString(metadata, 'title');
   if (!isProjectStatus(status)) {
     throw new DocumentMetadataError(`status must be ${projectStatusChoices}.`);
   }
@@ -35,13 +44,8 @@ function parseProjectFields(metadata: Record<string, unknown>, sourcePath: strin
   if (typeof priorityAdjustment !== 'number' || !Number.isInteger(priorityAdjustment)) {
     throw new DocumentMetadataError('priorityAdjustment must be an integer.');
   }
-  if (typeof createdAt !== 'string' || !isTimestamp(createdAt)) {
-    throw new DocumentMetadataError('createdAt must be a valid ISO 8601 timestamp.');
-  }
-  if (closedAt !== undefined && (typeof closedAt !== 'string' || !isTimestamp(closedAt))) {
-    throw new DocumentMetadataError('closedAt must be a valid ISO 8601 timestamp.');
-  }
-
+  const createdAt = requireTimestamp(metadata, 'createdAt');
+  const closedAt = metadata.closedAt === undefined ? undefined : requireTimestamp(metadata, 'closedAt');
   const settings = parseIdentifiers(identifiers);
   const fields = { id, title, createdAt, default: isDefault, priorityAdjustment, identifiers: settings, sourcePath, body };
   if (status === ProjectStatus.closed) {
@@ -90,10 +94,6 @@ function parseIdentifiers(value: unknown): ProjectIdentifiers {
   if (!isPositiveInteger(length)) throw new DocumentMetadataError('identifiers.length must be a positive integer.');
 
   return { strategy, prefix, length };
-}
-
-function isNonblankString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim() !== '';
 }
 
 function isPositiveInteger(value: unknown): value is number {

@@ -1,5 +1,5 @@
 import type { ProjectContext } from '../config/index.ts';
-import { readMarkdownDocuments } from '../documents/index.ts';
+import { readStoredMarkdownDocuments } from '../documents/index.ts';
 import { buildProjectCatalog, indexProjectById } from './catalog.ts';
 import { parseProject } from './parser.ts';
 import type { ProjectCatalog, StoredProject } from './types.ts';
@@ -20,17 +20,10 @@ export function loadProjectCatalog(context: Pick<ProjectContext, 'projectsDirect
 export function loadProjects(
   { projectsDirectory, retention }: Pick<ProjectContext, 'projectsDirectory' | 'retention'>,
 ): readonly StoredProject[] {
-  const directories = [{ path: projectsDirectory, archived: false }];
-  if (retention.projects.strategy === 'archive') {
-    directories.push({ path: retention.projects.directory, archived: true });
-  }
-
+  const archiveDirectory = retention.projects.strategy === 'archive' ? retention.projects.directory : undefined;
   const projects = new Map<string, StoredProject>();
-  for (const { path, archived } of directories) {
-    for (const { sourcePath, text } of readMarkdownDocuments(path, { allowMissing: archived })) {
-      const project = parseProject(text, sourcePath);
-      indexProjectById(projects, { ...project, archived });
-    }
+  for (const { sourcePath, text, archived } of readStoredMarkdownDocuments(projectsDirectory, archiveDirectory)) {
+    indexProjectById(projects, { ...parseProject(text, sourcePath), archived });
   }
 
   return [...projects.values()];

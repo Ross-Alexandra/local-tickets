@@ -1,5 +1,5 @@
 import type { ProjectContext } from '../config/index.ts';
-import { readMarkdownDocuments } from '../documents/index.ts';
+import { readStoredMarkdownDocuments } from '../documents/index.ts';
 import { parseTicket } from './parser.ts';
 import type { Ticket } from './types.ts';
 
@@ -11,14 +11,8 @@ import type { Ticket } from './types.ts';
 export function loadTickets(
   { ticketsDirectory, retention }: Pick<ProjectContext, 'ticketsDirectory'> & Partial<Pick<ProjectContext, 'retention'>>,
 ): readonly Ticket[] {
-  const tickets = readTicketDirectory(ticketsDirectory);
-  if (retention?.tickets.strategy === 'archive') {
-    return tickets.concat(readTicketDirectory(retention.tickets.directory, { allowMissing: true }));
-  }
-
-  return tickets;
-}
-
-function readTicketDirectory(directory: string, options?: { allowMissing?: boolean }): Ticket[] {
-  return Array.from(readMarkdownDocuments(directory, options), ({ sourcePath, text }) => parseTicket(text, sourcePath));
+  const archiveDirectory = retention?.tickets.strategy === 'archive' ? retention.tickets.directory : undefined;
+  return Array.from(readStoredMarkdownDocuments(ticketsDirectory, archiveDirectory), ({ sourcePath, text }) =>
+    parseTicket(text, sourcePath),
+  );
 }
