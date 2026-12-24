@@ -1,0 +1,73 @@
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import type { ProjectContext } from '../config/index.ts';
+import { parseDocumentMetadata } from '../document-metadata/index.ts';
+import { loadProjectCatalog, resolveTicketCreationProject } from '../projects/index.ts';
+import { writeTicketFile } from './atomic-write.ts';
+import { TICKET_METADATA_MARKER } from './config.ts';
+import { buildTicketGraph } from './graph.ts';
+import { allocateTicketId, ticketFilename } from './identifiers.ts';
+import { parseTicket } from './parser.ts';
+import { serializeTicket } from './serializer.ts';
+import { loadTickets } from './store.ts';
+import type { NewTicket, TicketChanges, TicketMutation } from './types.ts';
+
+/**
+ * Allocate an ID, validate the proposed workspace, and atomically create a ticket.
+ * @throws If project selection, allocation, graph validation, or writing fails.
+ */
+export function createTicket(context: ProjectContext, contents: NewTicket): TicketMutation {
+  const catalog = loadProjectCatalog(context);
+  const project = resolveTicketCreationProject(catalog, contents.project);
+  const tickets = loadTickets(context);
+  const id = allocateTicketId(buildTicketGraph(tickets, catalog), project, contents.id);
+  const filename = ticketFilename(id);
+  const sourcePath = join(context.ticketsDirectory, filename);
+  const destination = resolveTicketDestination(context, sourcePath);
+  const document = serializeTicket({ ...contents, id, project: project.id });
+  const ticket = parseTicket(document, sourcePath);
+  const graph = buildTicketGraph([...tickets, ticket], catalog);
+
+  writeTicketFile(destination, document);
+
+  return { ticket, graph };
+}
+
+/**
+ * Update the ticket at its stored path after validating the proposed workspace.
+ * @throws If the ticket is missing or the proposed document, graph, or write fails.
+ */
+export function updateTicket(context: ProjectContext, id: string, changes: TicketChanges): TicketMutation {
+  const catalog = loadProjectCatalog(context);
+  const tickets = loadTickets(context);
+  const existing = buildTicketGraph(tickets, catalog).byId.get(id);
+  if (existing === undefined) throw new Error(`Unknown ticket ${JSON.stringify(id)}.`);
+
+  const { sourcePath } = existing;
+  const destination = resolveTicketDestination(context, sourcePath);
+  const stat = lstatSync(destination);
+  if (!stat.isFile()) throw new Error(`Expected a regular ticket file at ${JSON.stringify(sourcePath)}.`);
+
+  const original = readFileSync(destination, 'utf8');
+  const { metadata } = parseDocumentMetadata(original, TICKET_METADATA_MARKER);
+  const current = parseTicket(original, sourcePath);
+  if (current.id !== id) throw new Error(`Ticket ID changed at ${JSON.stringify(sourcePath)}. Retry with the current ID.`);
+
+  const document = serializeTicket({ ...current, ...changes, id }, metadata);
+  const ticket = parseTicket(document, sourcePath);
+  const graph = buildTicketGraph(tickets.map(candidate => candidate.id === id ? ticket : candidate), catalog);
+
+  writeTicketFile(destination, document, stat.mode & 0o777);
+
+  return { ticket, graph };
+}
+
+function resolveTicketDestination(context: ProjectContext, sourcePath: string): string {
+  const directory = realpathSync(dirname(sourcePath));
+  const child = relative(context.directory, directory);
+  if (child === '' || child === '..' || child.startsWith(`..${sep}`) || isAbsolute(child)) {
+    throw new Error(`Ticket directory ${JSON.stringify(directory)} must be inside the workspace.`);
+  }
+
+  return join(directory, basename(sourcePath));
+}

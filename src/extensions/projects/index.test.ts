@@ -72,10 +72,17 @@ describe('parseProject', () => {
     [{ identifiers: { prefix: '' } }, 'identifiers.prefix'],
     [{ identifiers: { padding: 0 } }, 'identifiers.padding'],
     [{ identifiers: { length: 5 } }, 'identifiers.length'],
+    [{ identifiers: { strategy: 'numeric', padding: 5 } }, 'identifiers.padding'],
     [{ identifiers: { strategy: 'numeric', length: '5' } }, 'identifiers.length'],
     [{ identifiers: { strategy: 'alphanumeric', padding: 5 } }, 'identifiers.padding'],
+    [{ identifiers: { strategy: 'alphanumeric', length: 0 } }, 'identifiers.length'],
   ])('rejects invalid settings %j', (fields, field) => {
     expect(() => parseProject(document(fields), source)).toThrow(`"${source}". ${field} `);
+  });
+
+  it('rejects unrecognized identifier settings', () => {
+    expect(() => parseProject(document({ identifiers: { randomLength: 5 } }), source))
+      .toThrow('identifiers contains unsupported field "randomLength".');
   });
 });
 

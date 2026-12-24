@@ -3,7 +3,7 @@
   "id": "TICKET-0004",
   "title": "Implement identifier generation and atomic ticket writes",
   "project": "tickets",
-  "status": "open",
+  "status": "done",
   "priority": 1,
   "blockedBy": ["SETUP-0002", "TICKET-0001", "TICKET-0002", "PROJECT-0002"],
   "createdAt": "2026-12-20T20:00:06Z"

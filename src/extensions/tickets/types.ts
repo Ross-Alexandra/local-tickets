@@ -35,6 +35,24 @@ export interface Ticket {
   readonly body: string;
 }
 
+/** Ticket document contents without filesystem information. */
+export type TicketContent = Omit<Ticket, 'sourcePath'>;
+
+/** Contents of a new ticket, with optional explicit ID and project selection. */
+export type NewTicket = Omit<TicketContent, 'id' | 'project'> & {
+  readonly id?: string;
+  readonly project?: string;
+};
+
+/** Fields to update on an existing ticket. Omitted fields retain their stored values. */
+export type TicketChanges = Partial<Omit<TicketContent, 'id'>>;
+
+/** The committed ticket and full graph that includes it. */
+export interface TicketMutation {
+  readonly ticket: Ticket;
+  readonly graph: TicketGraph;
+}
+
 /** A ticket with its validated project status and the priority values used for selection and output. */
 export interface ProjectTicket extends Ticket {
   readonly projectStatus: ProjectStatus;

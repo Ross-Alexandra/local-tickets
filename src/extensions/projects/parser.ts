@@ -58,6 +58,12 @@ function parseIdentifiers(value: unknown): ProjectIdentifiers {
     throw new DocumentMetadataError('identifiers must be an object.');
   }
 
+  for (const field of Object.keys(value)) {
+    if (field !== 'strategy' && field !== 'prefix' && field !== 'padding' && field !== 'length') {
+      throw new DocumentMetadataError(`identifiers contains unsupported field ${JSON.stringify(field)}.`);
+    }
+  }
+
   const {
     strategy = PROJECT_DEFAULTS.identifierStrategy,
     prefix = PROJECT_DEFAULTS.identifierPrefix,
