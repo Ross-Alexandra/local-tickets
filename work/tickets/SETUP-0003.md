@@ -3,9 +3,13 @@
   "id": "SETUP-0003",
   "title": "Verify embedded checkout and installation portability",
   "project": "setup",
-  "status": "open",
+  "status": "done",
   "priority": 1,
-  "blockedBy": ["TICKET-0005", "TICKET-0006", "PROJECT-0005"],
+  "blockedBy": [
+    "TICKET-0005",
+    "TICKET-0006",
+    "PROJECT-0005"
+  ],
   "createdAt": "2026-12-20T20:00:11Z"
 }
 -->

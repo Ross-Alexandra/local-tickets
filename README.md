@@ -46,21 +46,83 @@ root and supply the initial project settings.
 local-tickets --root . init --directory planning --project core --title "Core development" --prefix CORE
 ```
 
-For an embedded checkout, build it first and specify its path relative to
-the consuming repository. The launcher finds the root from its own location
-and forwards arguments even when invoked from elsewhere.
-
-```sh
-node tools/local-tickets/dist/cli.js --root . init --embedded tools/local-tickets
-./work/lt ticket next
-```
-
 Repeat the same command to restore missing files. Existing configuration,
 projects and tickets are validated and preserved. Initial project options
 only apply when no projects exist. Review any conflicting generated files
 before approving their replacement with `--replace lt`, `--replace README.md`
 or `--replace AGENTS.md`. Each approval applies only inside the workspace.
-For example, `local-tickets init --replace lt` switches back to PATH.
+
+## Choose an installation
+
+Run the examples from the repository that owns the tickets. Its generated
+`./work/lt` launcher computes the root from its own location and passes
+`--root` to the CLI, even when called from inside another Git checkout.
+Use your configured directory in place of `work` if you changed it.
+You manage Git setup, ignore rules, and updates yourself.
+
+### Git submodule
+
+A submodule pins the CLI revision for everyone. Git creates or updates
+`.gitmodules` at the repository root. Commit it and the submodule reference
+alongside your workspace. Set `LOCAL_TICKETS_URL` to the CLI repository URL.
+
+```sh
+git submodule add "$LOCAL_TICKETS_URL" tools/local-tickets
+(cd tools/local-tickets && npm ci && npm run build)
+node tools/local-tickets/dist/cli.js --root . init --embedded tools/local-tickets
+./work/lt validate
+```
+
+After cloning the parent, run `git submodule update --init tools/local-tickets`
+and repeat the build command. To upgrade, fetch and check out the desired
+revision inside the submodule, rebuild, then stage and commit the updated
+`tools/local-tickets` reference in the parent.
+
+### Raw nested clone
+
+For a personal checkout without `.gitmodules`, first add
+`/tools/local-tickets/` to the parent's committed `.gitignore` or to
+`.git/info/exclude` for a local-only rule. Run
+`git clone "$LOCAL_TICKETS_URL" tools/local-tickets`, then use the same
+build and initialization commands as for a submodule. The parent records
+no revision and fresh clones lack the tool. Document the URL, commit ID,
+checkout path, and build steps so others can reproduce the installation.
+
+### Separate checkout or PATH
+
+An external installation keeps the CLI outside the repository. Each
+contributor needs a compatible build. With a separate checkout built as
+described above, you can invoke it directly from the consuming repository.
+
+```sh
+node /path/to/local-tickets/dist/cli.js --root . init
+node /path/to/local-tickets/dist/cli.js ticket list
+```
+
+Direct invocation uses an explicit `--root` first, then the nearest
+`.local-tickets` above or in the working directory, then the current Git
+worktree. Inside the tool's own checkout, use the parent's launcher or
+pass the parent's path explicitly to work on its tickets.
+
+The default launcher requires an executable named `local-tickets` on PATH.
+For example, symlink the built `dist/cli.js` to `~/.local/bin/local-tickets`
+if that directory is on PATH.
+
+### Switch an existing launcher
+
+Prepare the destination installation first. Review any local launcher edits
+before replacing it. Choose one command, then run `./work/lt validate`.
+
+```sh
+# Use the executable on PATH
+local-tickets --root . init --replace lt
+
+# Use a built checkout relative to the consuming root
+node tools/local-tickets/dist/cli.js --root . init --embedded tools/local-tickets --replace lt
+```
+
+The launcher path stays the same. Tickets, projects, and configuration
+need no migration. Switching leaves any previous checkout in place.
 
 ## Validate and read tickets
 

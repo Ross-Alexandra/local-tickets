@@ -1,9 +1,9 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { execPath } from 'node:process';
+import process, { execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test } from '@jest/globals';
 
@@ -1186,6 +1186,148 @@ describe('workspace initialization', () => {
     expect(readFileSync(lt, 'utf8')).toContain('exec local-tickets');
     expect(runCli(['ticket', 'list', '--ready'], root).stdout).toContain('DEV-0001');
   });
+});
+
+describe('installation portability', () => {
+  let source: string;
+  let bin: string;
+  const checkout = 'tools/local-tickets';
+
+  beforeAll(() => {
+    source = mkdtempSync(join(directory, 'external tool-'));
+    git(source, 'init', '-q');
+    copyFileSync(join(directory, 'package.json'), join(source, 'package.json'));
+    cpSync(join(directory, 'dist'), join(source, 'dist'), { recursive: true });
+    const cli = join(source, 'dist/cli.js');
+    execFileSync(execPath, [cli, '--root', source, 'init', '--project', 'tool']);
+    execFileSync(execPath, [cli, '--root', source, 'ticket', 'add', 'Tool task']);
+    git(source, 'add', '.');
+    git(source, '-c', 'user.name=Test', '-c', 'user.email=test@example.org', 'commit', '-qm', 'CLI fixture');
+
+    bin = mkdtempSync(join(directory, 'bin-'));
+    symlinkSync(join(source, 'dist/cli.js'), join(bin, 'local-tickets'));
+    symlinkSync(execPath, join(bin, 'node'));
+  });
+
+  test.each(['submodule', 'clone'])('targets the parent from a nested %s', (installation) => {
+    const root = makeConsumer();
+    const tool = join(root, checkout);
+    if (installation === 'submodule') {
+      git(root, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', source, checkout);
+    } else {
+      writeFileSync(join(root, '.gitignore'), '/' + checkout + '/\n');
+      git(root, 'clone', '-q', source, checkout);
+    }
+
+    expect(statSync(join(tool, '.git')).isFile()).toBe(installation === 'submodule');
+    const before = gitFiles(root);
+    const cli = join(tool, 'dist/cli.js');
+    const lt = join(root, 'work/lt');
+    invoke(cli, tool, '--root', root, 'init', '--embedded', checkout);
+    expect(json(lt, root, 'ticket', 'add', 'Parent task')).toMatchObject({ id: 'MAIN-0001' });
+    expect(json(lt, tool, 'ticket', 'next')).toMatchObject({ title: 'Parent task' });
+    expect(json(lt, tool, 'ticket', 'start', 'MAIN-0001')).toMatchObject({ status: 'doing' });
+    expect(json(cli, tool, '--root', root, 'ticket', 'done', 'MAIN-0001')).toMatchObject({ status: 'done' });
+    expect(json(cli, tool, 'ticket', 'next')).toMatchObject({ title: 'Tool task' });
+    expect(json(lt, tool, 'validate')).toMatchObject({ valid: true, tickets: 1 });
+    expect(git(tool, 'status', '--porcelain')).toBe('');
+    expect(gitFiles(root)).toEqual(before);
+  });
+
+  test('uses the caller’s workspace or explicit root with a separate checkout', () => {
+    const root = makeConsumer();
+    const cli = join(source, 'dist/cli.js');
+    const child = join(root, 'src');
+    mkdirSync(child);
+    const before = gitFiles(root);
+    invoke(cli, child, 'init');
+    expect(json(cli, root, 'ticket', 'add', 'Consumer task')).toMatchObject({ id: 'MAIN-0001' });
+    expect(json(cli, child, 'ticket', 'list')).toMatchObject([{ title: 'Consumer task' }]);
+    expect(json(cli, child, 'ticket', 'start', 'MAIN-0001')).toMatchObject({ status: 'doing' });
+    expect(json(cli, source, '--root', root, 'ticket', 'show', 'MAIN-0001')).toMatchObject({ status: 'doing' });
+    expect(json(cli, source, '--root', root, 'ticket', 'done', 'MAIN-0001')).toMatchObject({ status: 'done' });
+    expect(json(cli, root, 'validate')).toMatchObject({ valid: true, tickets: 1 });
+    expect(git(source, 'status', '--porcelain')).toBe('');
+    expect(gitFiles(root)).toEqual(before);
+  });
+
+  test('switches a populated workspace from submodule to PATH and back', () => {
+    const root = makeConsumer();
+    git(root, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', source, checkout);
+    const before = gitFiles(root);
+    const tool = join(root, checkout);
+    const lt = join(root, 'tasks/lt');
+    invoke(join(tool, 'dist/cli.js'), root, 'init', '--directory', 'tasks', '--embedded', checkout);
+    expect(json(lt, source, 'ticket', 'add', 'First')).toMatchObject({ id: 'MAIN-0001' });
+    expect(json(lt, source, 'ticket', 'add', 'Second')).toMatchObject({ id: 'MAIN-0002' });
+    json(lt, source, 'ticket', 'block', 'MAIN-0002', '--on', 'MAIN-0001');
+    expect(json(lt, source, 'project', 'add', 'lab')).toMatchObject({ id: 'lab' });
+
+    const embedded = readFileSync(lt);
+    const initial = workspaceFiles(root);
+    invoke(lt, source, 'init', '--replace', 'lt');
+    expect(readFileSync(lt, 'utf8')).toContain('exec local-tickets');
+    expect(workspaceFiles(root)).toEqual(initial);
+    expect(json(lt, source, 'validate')).toMatchObject({ valid: true, projects: 2, tickets: 2 });
+    expect(json(lt, source, 'project', 'show', 'lab')).toMatchObject({ id: 'lab' });
+    expect(json(lt, source, 'ticket', 'next')).toMatchObject({ id: 'MAIN-0001' });
+    expect(json(lt, source, 'ticket', 'start', 'MAIN-0001')).toMatchObject({ status: 'doing' });
+    expect(json(lt, source, 'ticket', 'done', 'MAIN-0001')).toMatchObject({ status: 'done' });
+
+    const updated = workspaceFiles(root);
+    invoke(lt, source, 'init', '--embedded', checkout, '--replace', 'lt');
+    expect(readFileSync(lt)).toEqual(embedded);
+    expect(workspaceFiles(root)).toEqual(updated);
+    expect(json(lt, source, 'validate')).toMatchObject({ valid: true, projects: 2, tickets: 2 });
+    expect(json(lt, source, 'project', 'list', '--all')).toMatchObject([{ id: 'lab' }, { id: 'main' }]);
+    expect(json(lt, source, 'ticket', 'next')).toMatchObject({ id: 'MAIN-0002', blockedBy: ['MAIN-0001'] });
+    expect(git(source, 'status', '--porcelain')).toBe('');
+    expect(git(tool, 'status', '--porcelain')).toBe('');
+    expect(gitFiles(root)).toEqual(before);
+  });
+
+  function makeConsumer() {
+    const root = mkdtempSync(join(directory, 'consumer-'));
+    git(root, 'init', '-q');
+    return root;
+  }
+
+  function git(cwd: string, ...args: string[]) {
+    return execFileSync('git', args, {
+      cwd, encoding: 'utf8',
+      env: { PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' },
+    });
+  }
+
+  function json(executable: string, cwd: string, ...args: string[]): unknown {
+    return JSON.parse(invoke(executable, cwd, ...args, '--json'));
+  }
+
+  function invoke(executable: string, cwd: string, ...args: string[]) {
+    const { status, stderr, stdout } = spawnSync(executable, args, {
+      cwd, encoding: 'utf8', env: { PATH: bin + ':' + process.env.PATH },
+    });
+    expect({ status, stderr }).toEqual({ status: 0, stderr: '' });
+    return stdout;
+  }
+
+  function gitFiles(root: string) {
+    return ['.git/config', '.git/info/exclude', '.git/index', '.gitignore', '.gitmodules'].map(file => {
+      const path = join(root, file);
+      return existsSync(path) ? readFileSync(path) : undefined;
+    });
+  }
+
+  function workspaceFiles(root: string) {
+    const tasks = join(root, 'tasks');
+    const files = readdirSync(tasks, { recursive: true, encoding: 'utf8' })
+      .filter(file => file !== 'lt' && statSync(join(tasks, file)).isFile())
+      .sort();
+    return {
+      config: readFileSync(join(root, '.local-tickets')),
+      files: files.map(file => [file, readFileSync(join(tasks, file))]),
+    };
+  }
 });
 
 function runCli(args: string[], cwd: string) {
