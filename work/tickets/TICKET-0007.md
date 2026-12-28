@@ -3,9 +3,11 @@
   "id": "TICKET-0007",
   "title": "Implement dependency graph output",
   "project": "tickets",
-  "status": "open",
+  "status": "done",
   "priority": 2,
-  "blockedBy": ["TICKET-0003"],
+  "blockedBy": [
+    "TICKET-0003"
+  ],
   "createdAt": "2026-12-20T20:00:09Z"
 }
 -->

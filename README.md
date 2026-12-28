@@ -136,7 +136,7 @@ node dist/cli.js ticket next --project tickets --json
 
 The CLI discovers the workspace from the current directory. Pass
 `--root PATH` before the command to select a workspace explicitly.
-`validate`, `ticket show`, `ticket list`, and `ticket next` check the
+`validate`, `ticket show`, `ticket list`, `ticket next`, and `ticket graph` check the
 workspace configuration, project catalog, and full dependency graph before
 returning results.
 
@@ -151,6 +151,34 @@ workspace regardless of status.
 List order and next selection use ascending effective priority, oldest
 `createdAt` instant, then lexicographic ID. Only open tickets whose
 dependencies are all done qualify for `ticket next`.
+
+### View ticket dependencies
+
+```sh
+node dist/cli.js ticket graph
+node dist/cli.js ticket graph --format mermaid
+node dist/cli.js ticket graph --format json
+```
+
+`ticket graph` includes every ticket in the validated workspace, including
+terminal tickets and tickets with no dependencies. Each arrow points from a
+blocker to its dependent. For example, if `LAB-0002` lists `CORE-0001` in
+`blockedBy`, the default Mermaid output looks like this.
+
+```mermaid
+flowchart LR
+  n0["CORE-0001: Define persistence format<br/>core | READY | Priority 2 | Effective 1"]:::ready
+  n1["LAB-0002: Prototype autosave<br/>lab | BLOCKED | Priority 3 | Effective 3"]:::blocked
+  n0 --> n1
+  classDef ready fill:#dcfce7,stroke:#15803d,stroke-width:2px,color:#17212b
+  classDef blocked fill:#fef3c7,stroke:#92400e,stroke-dasharray:6 3,color:#17212b
+```
+
+Each label shows the project, state, base priority, and effective priority.
+Ready, doing, and done tickets use medium, thick, and thin solid borders,
+respectively. Blocked tickets have dashed borders and cancelled tickets
+have dotted borders. Mermaid labels collapse whitespace in titles. JSON
+preserves the original title.
 
 ## Create and update tickets
 
@@ -257,12 +285,14 @@ cleanup actions may have succeeded. Resolve the reported failure and rerun
 
 ## JSON output and exit status
 
-`--json` writes one newline-terminated JSON value to stdout.
+`--json` (or `--format json` for `ticket graph`) writes one newline-terminated
+JSON value to stdout.
 
 | Command | JSON value |
 | --- | --- |
 | `validate` | Object with `valid: true`, integer counts `projects` and `tickets`, and a `pendingRetention` array. Entries contain `entity`, `id`, and `strategy`, with a `blockedBy` array of ticket IDs when applicable. |
 | `ticket list` | Array of ticket summaries in priority order. An empty list is `[]`. |
+| `ticket graph --format json` | Object with a `nodes` array of ticket summaries sorted by ID and an `edges` array of objects such as `{"from":"CORE-0001","to":"LAB-0002"}`. Each edge names the blocker in `from` and the dependent in `to`. Edges sort lexicographically by `from`, then `to`. An empty graph is `{"nodes":[],"edges":[]}`. |
 | `ticket next` | One ticket summary, or `null` when no ticket qualifies. |
 | `ticket show` | One ticket summary with a `body` string containing the exact Markdown after the metadata comment. |
 | `ticket add`, `ticket start`, `ticket done`, `ticket cancel`, `ticket reopen`, `ticket priority`, `ticket block`, `ticket unblock` | One ticket summary for the committed change. |

@@ -101,7 +101,7 @@ describe('read-only workspace commands', () => {
       stdout: expect.stringMatching(/^Usage: local-tickets ticket <command>[\s\S]*\nCommands:\n/),
       stderr: '',
     });
-    for (const name of ['show', 'list', 'next', 'add', 'start', 'done', 'cancel', 'reopen', 'priority', 'block', 'unblock']) {
+    for (const name of ['show', 'list', 'next', 'graph', 'add', 'start', 'done', 'cancel', 'reopen', 'priority', 'block', 'unblock']) {
       expect(result.stdout).toMatch(new RegExp(`^  ${name} +\\S`, 'm'));
     }
   });
@@ -273,7 +273,81 @@ describe('read-only workspace commands', () => {
     expect(runCli([...args, '--json'], root)).toEqual({ status: 2, stdout: 'null\n', stderr: '' });
   });
 
+  test('shows graph options without a workspace', () => {
+    expect(runCli(['ticket', 'graph', '--help'], directory)).toEqual({
+      status: 0,
+      stderr: '',
+      stdout: expect.stringContaining('--format FORMAT  Output as mermaid or json (default: mermaid)'),
+    });
+  });
+
+  test('prints empty graphs in both formats', () => {
+    const empty = join(directory, 'empty-graph');
+    makeWorkspace(empty);
+    writeProject(empty, 'core');
+    expect(runCli(['ticket', 'graph'], empty)).toEqual({ status: 0, stderr: '', stdout: 'flowchart LR\n' });
+    expect(runCli(['ticket', 'graph', '--format', 'json'], empty)).toEqual({
+      status: 0, stderr: '', stdout: '{"nodes":[],"edges":[]}\n',
+    });
+  });
+
+  test('renders all states, literal titles, isolated tickets and sorted cross-project edges', () => {
+    const workspace = join(directory, 'branching-graph');
+    makeWorkspace(workspace);
+    writeProject(workspace, 'core', { priorityAdjustment: -1 });
+    writeProject(workspace, 'lab');
+    const title = 'Say "hi" [x] & <b> #35; %%\n --> end';
+    writeTicket(workspace, 'core', 'A', { title, priority: 2 });
+    writeTicket(workspace, 'lab', 'B', { blockedBy: ['E', 'F', 'A'] });
+    writeTicket(workspace, 'lab', 'C', { blockedBy: ['A'] });
+    writeTicket(workspace, 'lab', 'D', { status: 'doing' });
+    writeTicket(workspace, 'lab', 'E', { status: 'cancelled' });
+    writeTicket(workspace, 'lab', 'F', { status: 'done' });
+
+    const mermaid = runCli(['ticket', 'graph'], workspace);
+    expect(mermaid).toEqual({
+      status: 0,
+      stderr: '',
+      stdout: `flowchart LR
+  n0["A: Say #34;hi#34; #91;x#93; #38; #60;b#62; #35;35; #37;#37; --#62; end<br/>core | READY | Priority 2 | Effective 1"]:::ready
+  n1["B: B<br/>lab | BLOCKED | Priority 0 | Effective 0"]:::blocked
+  n2["C: C<br/>lab | BLOCKED | Priority 0 | Effective 0"]:::blocked
+  n3["D: D<br/>lab | DOING | Priority 0 | Effective 0"]:::doing
+  n4["E: E<br/>lab | CANCELLED | Priority 0 | Effective 0"]:::cancelled
+  n5["F: F<br/>lab | DONE | Priority 0 | Effective 0"]:::done
+  n0 --> n1
+  n0 --> n2
+  n4 --> n1
+  n5 --> n1
+  classDef ready fill:#dcfce7,stroke:#15803d,stroke-width:2px,color:#17212b
+  classDef blocked fill:#fef3c7,stroke:#92400e,stroke-dasharray:6 3,color:#17212b
+  classDef doing fill:#dbeafe,stroke:#1d4ed8,stroke-width:4px,color:#17212b
+  classDef done fill:#e4eee8,stroke:#52705c,stroke-width:1px,color:#17212b
+  classDef cancelled fill:#e5e7eb,stroke:#4b5563,stroke-dasharray:2 3,color:#17212b
+`,
+    });
+
+    const json = runCli(['ticket', 'graph', '--format', 'json'], workspace);
+    expect(json).toMatchObject({ status: 0, stderr: '' });
+    const { nodes, edges } = JSON.parse(json.stdout) as { nodes: unknown[]; edges: unknown[] };
+    expect(nodes).toMatchObject([
+      { id: 'A', title, project: 'core', priority: 2, priorityAdjustment: -1, effectivePriority: 1, blocks: ['B', 'C'] },
+      { id: 'B', status: 'open', readiness: { state: 'blocked', unsatisfiedDependencies: ['A', 'E'] } },
+      { id: 'C' }, { id: 'D' }, { id: 'E' }, { id: 'F' },
+    ]);
+    expect(edges).toEqual([
+      { from: 'A', to: 'B' }, { from: 'A', to: 'C' }, { from: 'E', to: 'B' }, { from: 'F', to: 'B' },
+    ]);
+
+    writeTicket(workspace, 'lab', 'B', { blockedBy: ['A', 'F', 'E'] });
+    expect(runCli(['ticket', 'graph', '--format', 'mermaid'], workspace)).toEqual(mermaid);
+    expect(runCli(['ticket', 'graph', '--format', 'json'], workspace)).toEqual(json);
+  });
+
   test.each([
+    { args: ['ticket', 'graph', '--format', 'dot'], message: '--format must be mermaid or json' },
+    { args: ['ticket', 'graph', '--format'], message: '--format' },
+    { args: ['ticket', 'graph', 'extra'], message: 'takes no positional arguments' },
     { args: ['ticket', 'list', '--status', 'bogus'], message: '--status must be' },
     { args: ['ticket', 'next', '--project='], message: '--project requires' },
     { args: ['ticket', 'list', '--project'], message: '--project' },
@@ -317,6 +391,8 @@ describe('read-only workspace commands', () => {
 
     for (const args of [
       ['validate', '--json'],
+      ['ticket', 'graph'],
+      ['ticket', 'graph', '--format', 'json'],
       ['ticket', 'show', 'CORE-GOOD', '--json'],
       ['ticket', 'list', '--project', 'core', '--ready', '--json'],
       ['ticket', 'next', '--project', 'core', '--json'],

@@ -1,6 +1,7 @@
 import { defineCommandGroup } from '../group.ts';
 import { addCommand } from './add/index.ts';
 import { blockCommand, unblockCommand } from './dependency/index.ts';
+import { graphCommand } from './graph/index.ts';
 import { cancelCommand, doneCommand, reopenCommand, startCommand } from './lifecycle/index.ts';
 import { listCommand } from './list/index.ts';
 import { nextCommand } from './next/index.ts';
@@ -12,6 +13,7 @@ export const ticketCommand = defineCommandGroup('ticket', 'Work with tickets', n
   ['show', showCommand],
   ['list', listCommand],
   ['next', nextCommand],
+  ['graph', graphCommand],
   ['add', addCommand],
   ['start', startCommand],
   ['done', doneCommand],
