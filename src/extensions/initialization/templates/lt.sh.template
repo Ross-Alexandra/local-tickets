@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+directory=${0%/*}
+if [ "$directory" = "$0" ]; then directory=.; fi
+root=$(CDPATH= cd -P "$directory/{{parent}}" && pwd -P) || exit 1
+{{target}}

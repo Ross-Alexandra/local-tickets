@@ -6,7 +6,7 @@ export type CommandOption = {
   help: string;
 } & (
   | { type: 'boolean'; valueName?: never }
-  | { type: 'string'; valueName?: string }
+  | { type: 'string'; multiple?: boolean; valueName?: string }
 );
 
 /** Option definitions keyed by their long flag names. */

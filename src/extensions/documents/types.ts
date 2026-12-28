@@ -12,6 +12,8 @@ export interface ParsedDocument {
 
 /** Options for publishing a document. Omit the mode to create a new file without overwriting. */
 export interface DocumentWriteOptions {
+  /** Initial permissions for a new file, subject to umask. */
+  readonly creationMode?: number;
   /** Permission bits to apply when atomically replacing a file. */
   readonly replacementMode?: number;
 }

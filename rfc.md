@@ -82,7 +82,7 @@ Responsibilities:
 - `work/AGENTS.md` explains the workflow to agents operating within `work/`.
 - `work/README.md` documents the workflow for humans.
 - `work/projects/` contains active and planned project Markdown files.
-- `work/tickets/` contains only ticket Markdown files.
+- `work/tickets/` contains ticket Markdown files and a `.gitkeep` placeholder.
 - `work/archive/` contains entities moved by archive retention policies and is
   created only when needed.
 
@@ -166,7 +166,7 @@ work/lt
 Direct invocation from an embedded checkout remains possible:
 
 ```sh
-path/to/local-tickets/bin/local-tickets --root . ticket next
+node path/to/local-tickets/dist/cli.js --root . ticket next
 ```
 
 ## 7. Project format and lifecycle
@@ -585,7 +585,7 @@ A typical embedded setup would be:
 
 ```sh
 git submodule add <local-tickets-url> <chosen-tool-location>
-<chosen-tool-location>/bin/local-tickets init --root .
+node <chosen-tool-location>/dist/cli.js --root . init --embedded <chosen-tool-location>
 git add .local-tickets work/
 ```
 
@@ -599,6 +599,7 @@ work/
 ├── README.md
 ├── projects/
 └── tickets/
+    └── .gitkeep
 ```
 
 It must:

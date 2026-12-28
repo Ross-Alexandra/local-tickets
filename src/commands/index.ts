@@ -1,12 +1,14 @@
 import { cleanCommand } from './clean/index.ts';
 import type { Command } from './command.ts';
 import { createHelpCommand } from './help/index.ts';
+import { initCommand } from './init/index.ts';
 import { projectCommand } from './project/index.ts';
 import { ticketCommand } from './ticket/index.ts';
 import { validateCommand } from './validate/index.ts';
 import { versionCommand } from './version/index.ts';
 
 const registry = new Map<string, Command>([
+  ['init', initCommand],
   ['validate', validateCommand],
   ['clean', cleanCommand],
   ['ticket', ticketCommand],

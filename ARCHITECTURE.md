@@ -95,6 +95,14 @@ test files themselves.
   retention after terminal transitions. The retention coordinator uses the
   same catalog and graph for pending retention, cleanup previews, and validated
   archive and deletion operations.
+- [The initialization manifest](src/extensions/initialization/config.ts)
+  lists the directories and files that `init` manages. The planner checks
+  each file's policy before applying any changes. To add a workspace guide,
+  declare its destination `path`, `FilePolicy.replaceWithApproval`, source
+  `template`, and a `values` function mapping the template context to its
+  placeholders. Put the source in `templates/<template>.template` in the
+  initialization extension. The CLI derives `--replace` help and validation
+  from the destination paths.
 
 ## Extension layout
 

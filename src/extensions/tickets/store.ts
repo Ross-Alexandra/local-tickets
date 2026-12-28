@@ -10,9 +10,10 @@ import { TicketStatus, type Ticket } from './types.ts';
  */
 export function loadTickets(
   { ticketsDirectory, retention }: Pick<ProjectContext, 'ticketsDirectory' | 'retention'>,
+  options?: { readonly allowMissing?: boolean },
 ): readonly Ticket[] {
   const archiveDirectory = retention.tickets.strategy === RetentionStrategy.archive ? retention.tickets.directory : undefined;
-  const tickets = Array.from(readStoredMarkdownDocuments(ticketsDirectory, archiveDirectory), ({ sourcePath, text, archived }) => {
+  const tickets = Array.from(readStoredMarkdownDocuments(ticketsDirectory, archiveDirectory, options), ({ sourcePath, text, archived }) => {
     const ticket = parseTicket(text, sourcePath);
     if (!archived) return ticket;
     if (ticket.status !== TicketStatus.done && ticket.status !== TicketStatus.cancelled) {

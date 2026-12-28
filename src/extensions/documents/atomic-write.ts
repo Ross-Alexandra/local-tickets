@@ -13,10 +13,10 @@ import type { DocumentWriteOptions } from './types.ts';
 export function writeDocumentFile(
   destination: string,
   document: string,
-  { replacementMode }: DocumentWriteOptions = {},
+  { creationMode = 0o666, replacementMode }: DocumentWriteOptions = {},
 ): void {
   const temporaryPath = join(dirname(destination), `${STAGING_FILE_PREFIX}${randomUUID()}.tmp`);
-  const fd = openSync(temporaryPath, 'wx', replacementMode === undefined ? 0o666 : 0o600);
+  const fd = openSync(temporaryPath, 'wx', replacementMode === undefined ? creationMode : 0o600);
   try {
     try {
       writeFileSync(fd, document, 'utf8');

@@ -1,0 +1,7 @@
+# Embedded checkout: {{checkout}}
+cli="$root"/{{entry}}
+if [ ! -f "$cli" ] || [ ! -r "$cli" ]; then
+  echo "lt: cannot read $cli. Build the embedded checkout with npm run build." >&2
+  exit 127
+fi
+exec node "$cli" --root "$root" "$@"

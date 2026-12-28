@@ -1,0 +1,14 @@
+# Local Tickets workflow
+
+Run these commands from the repository root.
+
+1. Use `{{launcher}} ticket next` to select ready work. Read the full ticket
+   and its acceptance criteria before starting.
+2. Run `{{launcher}} ticket start ID` before implementation. Keep changes
+   within scope and record new work separately.
+3. Add or update tests and verify every acceptance criterion before
+   running `{{launcher}} ticket done ID`.
+4. Run `{{launcher}} validate` after changes.
+
+Only completed dependencies unblock tickets. Use `{{launcher}} project list`
+to check project status. Review completion criteria before closing projects.

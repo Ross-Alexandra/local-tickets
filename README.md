@@ -22,6 +22,46 @@ locations in stack traces, run the CLI with `node --enable-source-maps dist/cli.
 See [Code quality](CODE_QUALITY.md) for exported API documentation and CLI
 conventions.
 
+## Initialize a repository
+
+With `local-tickets` on PATH, run these commands in a Git worktree.
+
+```sh
+local-tickets init
+./work/lt validate
+./work/lt ticket add "First task"
+./work/lt ticket list --ready
+```
+
+`init` creates `.local-tickets`, the workspace guides, an executable POSIX
+launcher, `tickets/.gitkeep`, and an active `projects/main.md` with prefix `MAIN`.
+It prints an optional discovery line for the root `AGENTS.md` and leaves
+that file untouched. Commit the configuration and workspace together,
+including `.gitkeep` so clones include `tickets/` even when the backlog is empty.
+
+To customize a new workspace, choose a direct child of the repository
+root and supply the initial project settings.
+
+```sh
+local-tickets --root . init --directory planning --project core --title "Core development" --prefix CORE
+```
+
+For an embedded checkout, build it first and specify its path relative to
+the consuming repository. The launcher finds the root from its own location
+and forwards arguments even when invoked from elsewhere.
+
+```sh
+node tools/local-tickets/dist/cli.js --root . init --embedded tools/local-tickets
+./work/lt ticket next
+```
+
+Repeat the same command to restore missing files. Existing configuration,
+projects and tickets are validated and preserved. Initial project options
+only apply when no projects exist. Review any conflicting generated files
+before approving their replacement with `--replace lt`, `--replace README.md`
+or `--replace AGENTS.md`. Each approval applies only inside the workspace.
+For example, `local-tickets init --replace lt` switches back to PATH.
+
 ## Validate and read tickets
 
 ```sh
@@ -194,7 +234,7 @@ and write a diagnostic to stderr.
 | Command | Purpose |
 | --- | --- |
 | `npm run typecheck` | Type-check source and tests without emitting JavaScript. |
-| `npm run build` | Emit the CLI and source maps into `dist/`. |
+| `npm run build` | Emit the CLI, initialization templates, and source maps into `dist/`. |
 | `npm run lint` | Lint source, tests, configuration, and scripts. |
 | `npm run lint:fix` | Apply available ESLint fixes. |
 | `npm test` | Run Jest, including a smoke test of the compiled CLI. |

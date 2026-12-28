@@ -19,10 +19,11 @@ export function loadProjectCatalog(context: Pick<ProjectContext, 'projectsDirect
  */
 export function loadProjects(
   { projectsDirectory, retention }: Pick<ProjectContext, 'projectsDirectory' | 'retention'>,
+  options?: { readonly allowMissing?: boolean },
 ): readonly StoredProject[] {
   const archiveDirectory = retention.projects.strategy === RetentionStrategy.archive ? retention.projects.directory : undefined;
   const projects = new Map<string, StoredProject>();
-  for (const { sourcePath, text, archived } of readStoredMarkdownDocuments(projectsDirectory, archiveDirectory)) {
+  for (const { sourcePath, text, archived } of readStoredMarkdownDocuments(projectsDirectory, archiveDirectory, options)) {
     indexProjectById(projects, { ...parseProject(text, sourcePath), archived });
   }
 

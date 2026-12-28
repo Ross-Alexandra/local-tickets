@@ -10,8 +10,9 @@ import type { DocumentSource } from './types.ts';
 export function* readStoredMarkdownDocuments(
   directory: string,
   archiveDirectory?: string,
+  options?: { readonly allowMissing?: boolean },
 ): IterableIterator<DocumentSource & { readonly archived: boolean }> {
-  for (const source of readMarkdownDocuments(directory)) yield { ...source, archived: false };
+  for (const source of readMarkdownDocuments(directory, options)) yield { ...source, archived: false };
 
   if (archiveDirectory !== undefined) {
     for (const source of readMarkdownDocuments(archiveDirectory, { allowMissing: true })) {

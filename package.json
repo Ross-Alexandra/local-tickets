@@ -13,7 +13,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.build.json && node scripts/make-executable.mjs",
+    "build": "tsc -p tsconfig.build.json && node scripts/finish-build.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "test": "node --test scripts/eslint/extension-imports.test.mjs && node scripts/test.mjs",

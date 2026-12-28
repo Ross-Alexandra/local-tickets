@@ -12,15 +12,15 @@ import { isRetentionStrategy, RetentionStrategy, type ProjectContext, type Reten
  * Discover a project and validate its configuration without reading entity
  * documents. By default, discovery starts at the process working directory.
  * Supply cwd to change the starting directory or root to select a project
- * explicitly.
+ * explicitly. The fallback directory applies only when configuration is absent.
  * @throws If discovery fails or the configuration cannot be read or validated.
  */
-export function loadProjectContext(options?: ProjectRootOptions): ProjectContext {
+export function loadProjectContext(options?: ProjectRootOptions, fallbackDirectory = DEFAULT_WORKSPACE_DIRECTORY): ProjectContext {
   const root = resolveProjectRoot(options);
   const file = join(root, CONFIGURATION_FILENAME);
 
   try {
-    const config = readConfiguration(file);
+    const config = readConfiguration(file, fallbackDirectory);
     if (config.schemaVersion !== SCHEMA_VERSION) {
       throw new Error(`schemaVersion must be ${SCHEMA_VERSION}.`);
     }
@@ -52,9 +52,9 @@ export function loadProjectContext(options?: ProjectRootOptions): ProjectContext
   }
 }
 
-function readConfiguration(file: string): Record<string, unknown> {
+function readConfiguration(file: string, fallbackDirectory: string): Record<string, unknown> {
   if (!lstatSync(file, { throwIfNoEntry: false })) {
-    return { schemaVersion: SCHEMA_VERSION, directory: DEFAULT_WORKSPACE_DIRECTORY };
+    return { schemaVersion: SCHEMA_VERSION, directory: fallbackDirectory };
   }
 
   if (!statSync(file).isFile()) throw new Error('Expected a regular JSON file.');

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,6 +24,7 @@ beforeAll(() => {
     [require.resolve('typescript/bin/tsc'), '-p', 'tsconfig.build.json', '--outDir', output],
     { cwd: repo, timeout: 30_000 },
   );
+  execFileSync(execPath, ['scripts/finish-build.mjs', output], { cwd: repo });
 }, 35_000);
 
 afterAll(() => {
@@ -1008,6 +1009,183 @@ test('validates the bootstrapped backlog from root and a nested directory', () =
     stderr: '',
   });
   expect(runCli(['validate'], join(repo, 'work', 'tickets'))).toEqual(root);
+});
+
+describe('workspace initialization', () => {
+  test('discovers a fresh Git root, creates a usable active project and leaves a repeat untouched', () => {
+    const root = mkdtempSync(join(directory, 'fresh-'));
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    const child = join(root, 'src');
+    mkdirSync(child);
+    const result = runCli(['init'], child);
+    expect(result).toMatchObject({ status: 0, stderr: '' });
+    expect(result.stdout).toContain('Project work is tracked under `work/`; see `work/AGENTS.md` and use `./work/lt`.');
+    expect(readdirSync(root).sort()).toEqual(['.git', '.local-tickets', 'src', 'work']);
+    const work = join(root, 'work');
+    expect(readdirSync(work).sort()).toEqual(['AGENTS.md', 'README.md', 'lt', 'projects', 'tickets']);
+    const project = join(work, 'projects/main.md');
+    expect(readFileSync(project, 'utf8')).toContain('\n# main\n');
+    expect(readFileSync(project, 'utf8')).toContain('"title": "main"');
+    expect(runCli(['validate'], root).status).toBe(0);
+    expect(runCli(['ticket', 'add', 'First task'], root).stdout).toContain('MAIN-0001');
+
+    const files = [
+      '.local-tickets', 'work/lt', 'work/README.md', 'work/AGENTS.md',
+      'work/projects/main.md', 'work/tickets/.gitkeep', 'work/tickets/MAIN-0001.md',
+    ];
+    const snapshot = () => files.map(file => {
+      const path = join(root, file);
+      const { mtimeMs, mode, ino } = statSync(path);
+      return { mtimeMs, mode, ino, contents: readFileSync(path, 'utf8') };
+    });
+
+    const before = snapshot();
+    expect(runCli(['init'], root)).toMatchObject({ status: 0, stdout: expect.stringContaining('up to date') });
+    expect(snapshot()).toEqual(before);
+  });
+
+  test('a clone can validate and create its first ticket without rerunning init', () => {
+    const root = mkdtempSync(join(directory, 'source-'));
+    const clone = mkdtempSync(join(directory, 'clone-'));
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    expect(runCli(['init', '--directory', 'planning'], root).status).toBe(0);
+    execFileSync('git', ['add', '.local-tickets', 'planning'], { cwd: root });
+    execFileSync('git', [
+      '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'core.hooksPath=/dev/null',
+      'commit', '--no-gpg-sign', '-qm', 'Initialize workspace',
+    ], { cwd: root });
+    execFileSync('git', ['clone', '-q', root, clone], { cwd: directory });
+
+    const placeholder = join(clone, 'planning/tickets/.gitkeep');
+    expect(readFileSync(placeholder, 'utf8')).toBe('');
+    expect(runCli(['validate'], clone).status).toBe(0);
+    expect(runCli(['ticket', 'add', 'First task'], clone).stdout).toContain('MAIN-0001');
+
+    writeFileSync(placeholder, 'Keep this directory');
+    expect(runCli(['init'], clone).status).toBe(0);
+    expect(readFileSync(placeholder, 'utf8')).toBe('Keep this directory');
+  });
+
+  test('limits replacement to generated guides and the launcher, including executable mode repairs', () => {
+    const root = mkdtempSync(join(directory, 'policies-'));
+    const help = runCli(['init', '--help'], root);
+    expect(help.stdout).toContain('Approve replacement of lt, AGENTS.md, README.md (repeatable)');
+    for (const file of ['tickets/.gitkeep', 'projects/main.md', '.local-tickets']) {
+      expect(runCli(['--root', root, 'init', '--replace', file], directory).stderr).toContain('--replace requires');
+    }
+
+    expect(runCli(['--root', root, 'init'], directory).status).toBe(0);
+    const launcher = join(root, 'work/lt');
+    chmodSync(launcher, 0o644);
+    expect(runCli(['init'], root).stderr).toContain('--replace lt');
+    expect(statSync(launcher).mode & 0o777).toBe(0o644);
+    expect(runCli(['init', '--replace', 'lt'], root).status).toBe(0);
+    expect(statSync(launcher).mode & 0o777).toBe(0o744);
+  });
+
+  test('checks every conflict before writing and replaces only approved generated files', () => {
+    const root = mkdtempSync(join(directory, 'conflicts-'));
+    const work = join(root, 'planning');
+    mkdirSync(work);
+    for (const file of ['AGENTS.md', 'planning/AGENTS.md', 'planning/README.md', 'planning/notes']) {
+      writeFileSync(join(root, file), 'mine');
+    }
+
+    const args = ['--root', root, 'init', '--directory', 'planning', '--replace', 'AGENTS.md'];
+    expect(runCli(args, directory)).toMatchObject({ status: 1, stderr: expect.stringContaining('--replace README.md') });
+    expect(readFileSync(join(work, 'AGENTS.md'), 'utf8')).toBe('mine');
+    expect(existsSync(join(root, '.local-tickets'))).toBe(false);
+    expect(existsSync(join(work, 'projects'))).toBe(false);
+    expect(runCli([...args, '--replace', 'README.md'], directory).status).toBe(0);
+    expect(readFileSync(join(root, 'AGENTS.md'), 'utf8')).toBe('mine');
+    expect(readFileSync(join(work, 'notes'), 'utf8')).toBe('mine');
+    expect(readFileSync(join(work, 'AGENTS.md'), 'utf8')).toContain('./planning/lt ticket next');
+    expect(readFileSync(join(work, 'README.md'), 'utf8')).toContain('./planning/lt project list');
+    expect(runCli(['init', '--directory', 'work'], root).status).toBe(1);
+    expect(existsSync(join(root, 'work'))).toBe(false);
+  });
+
+  test('repairs missing files without changing existing configuration or projects', () => {
+    const root = makeMutationWorkspace();
+    writeProject(root, 'core');
+    const path = join(root, 'work/projects/core.md');
+    const original = readFileSync(path, 'utf8');
+    const config = readFileSync(join(root, '.local-tickets'), 'utf8');
+    writeFileSync(path, 'invalid');
+    expect(runCli(['init'], root).status).toBe(1);
+    expect(existsSync(join(root, 'work/lt'))).toBe(false);
+    writeFileSync(path, original);
+    expect(runCli(['init'], root).status).toBe(0);
+    expect(readFileSync(path, 'utf8')).toBe(original);
+    expect(readdirSync(join(root, 'work/projects'))).toEqual(['core.md']);
+    expect(readFileSync(join(root, '.local-tickets'), 'utf8')).toBe(config);
+    writeFileSync(join(root, '.local-tickets'), '{}');
+    expect(runCli(['init'], root).stderr).toContain('schemaVersion');
+  });
+
+  test.each([
+    ['--directory', '..'], ['--directory', '/tmp'], ['--directory', 'work/sub'], ['--directory', 'AGENTS.md'],
+    ['--embedded', '../elsewhere'], ['--replace', '.local-tickets'], ['--title', ' '], ['--project', '../bad'],
+    ['--prefix', 'bad/name'], ['unexpected'],
+  ])('rejects invalid input %s %s without writes', (...args) => {
+    const root = mkdtempSync(join(directory, 'invalid-'));
+    expect(runCli(['--root', root, 'init', ...args], directory).status).toBe(1);
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  test.each(['work', 'work/projects', 'work/tickets', 'work/lt'])('rejects an escaping link at %s', file => {
+    const root = mkdtempSync(join(directory, 'links-'));
+    const outside = mkdtempSync(join(directory, 'outside-'));
+    if (file !== 'work') mkdirSync(join(root, 'work'));
+    symlinkSync(outside, join(root, file));
+    expect(runCli(['--root', root, 'init', '--replace', 'lt'], root).status).toBe(1);
+    expect(existsSync(join(root, '.local-tickets'))).toBe(false);
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  test('delegates to PATH from another repository and preserves exit codes', () => {
+    const root = mkdtempSync(join(directory, 'path install-'));
+    const cwd = makeMutationWorkspace();
+    const lt = join(root, 'work/lt');
+    expect(runCli(['--root', root, 'init'], cwd).status).toBe(0);
+    const env = { PATH: root };
+    expect(spawnSync(lt, ['validate'], { cwd, env, encoding: 'utf8' })).toMatchObject({
+      status: 127, stderr: expect.stringContaining('local-tickets is unavailable'),
+    });
+    writeFileSync(join(root, 'local-tickets'), '#!/bin/sh\nexec "$NODE" "$ENTRY" "$@"\n', { mode: 0o755 });
+    const options = { cwd, env: { ...env, NODE: execPath, ENTRY: entry }, encoding: 'utf8' as const };
+    expect(spawnSync(lt, ['ticket', 'next'], options).status).toBe(2);
+    expect(spawnSync(lt, ['ticket', 'add', 'A title with spaces'], options).status).toBe(0);
+    expect(spawnSync(lt, ['ticket', 'list', '--ready', '--json'], options).stdout).toContain('A title with spaces');
+    expect(readdirSync(join(cwd, 'work/tickets'))).toEqual([]);
+  });
+
+  test('forwards grouped commands to an embedded build using the consuming root', () => {
+    const root = mkdtempSync(join(directory, 'embedded repo-'));
+    const checkout = "tool's $& {{target}} checkout";
+    const tool = join(root, checkout);
+    mkdirSync(tool);
+    execFileSync('git', ['init', '-q'], { cwd: tool });
+    const args = ['--root', root, 'init', '--directory', 'tasks', '--embedded', checkout,
+      '--project', 'core', '--title', 'Core development', '--prefix', 'DEV'];
+    expect(runCli(args, tool).status).toBe(0);
+    const lt = join(root, 'tasks/lt');
+    expect(readFileSync(lt, 'utf8')).not.toContain(root);
+    expect(readFileSync(join(root, 'tasks/projects/core.md'), 'utf8')).toContain('\n# Core development\n');
+    const options = { cwd: directory, encoding: 'utf8' as const };
+    expect(spawnSync(lt, ['validate'], options).stderr).toContain('npm run build');
+    symlinkSync(join(directory, 'dist'), join(tool, 'dist'));
+    expect(spawnSync(lt, ['ticket', 'add', 'Embedded task'], options).status).toBe(0);
+    expect(spawnSync(lt, ['ticket', 'list', '--ready', '--json'], options).stdout).toContain('DEV-0001');
+    expect(runCli(args, tool).stdout).toContain('up to date');
+    expect(spawnSync(lt, ['init'], options).stdout).toContain('up to date');
+    const embedded = readFileSync(lt, 'utf8');
+    writeFileSync(lt, embedded + '# edited\n');
+    expect(runCli(['init'], root).stderr).toContain('--replace lt');
+    expect(runCli(['init', '--replace', 'lt'], root).status).toBe(0);
+    expect(readFileSync(lt, 'utf8')).toContain('exec local-tickets');
+    expect(runCli(['ticket', 'list', '--ready'], root).stdout).toContain('DEV-0001');
+  });
 });
 
 function runCli(args: string[], cwd: string) {

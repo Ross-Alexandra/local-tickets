@@ -3,9 +3,14 @@
   "id": "PROJECT-0005",
   "title": "Implement idempotent workspace initialization",
   "project": "projects",
-  "status": "open",
+  "status": "done",
   "priority": 1,
-  "blockedBy": ["SETUP-0002", "PROJECT-0001", "PROJECT-0003", "PROJECT-0004"],
+  "blockedBy": [
+    "SETUP-0002",
+    "PROJECT-0001",
+    "PROJECT-0003",
+    "PROJECT-0004"
+  ],
   "createdAt": "2026-12-20T20:00:10Z"
 }
 -->
