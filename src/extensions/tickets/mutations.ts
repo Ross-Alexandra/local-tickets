@@ -9,8 +9,8 @@ import { buildTicketGraph } from './graph.ts';
 import { allocateTicketId } from './identifiers.ts';
 import { parseTicket, parseTicketWithMetadata } from './parser.ts';
 import { serializeTicket } from './serializer.ts';
-import { loadTickets } from './store.ts';
-import type { NewTicket, Ticket, TicketChanges, TicketGraph, TicketMutation, TicketStatus } from './types.ts';
+import { loadTickets, requireTicketRetentionCompatibility } from './store.ts';
+import { TicketStatus, type NewTicket, type Ticket, type TicketChanges, type TicketGraph, type TicketMutation } from './types.ts';
 
 /**
  * Allocate an ID, validate the proposed workspace, and atomically create a ticket.
@@ -20,6 +20,7 @@ export function createTicket(context: ProjectContext, contents: NewTicket): Tick
   const catalog = loadProjectCatalog(context);
   const project = resolveTicketCreationProject(catalog, contents.project);
   const tickets = loadTickets(context);
+  requireTicketRetentionCompatibility(context.retention);
   const id = allocateTicketId(buildTicketGraph(tickets, catalog), project, contents.id);
   const filename = markdownFilename(id);
   if (filename === undefined) throw new Error(`Ticket ID ${JSON.stringify(id)} cannot be used as a ticket filename.`);
@@ -49,6 +50,10 @@ export function updateTicket(context: ProjectContext, id: string, changes: Ticke
  */
 export function transitionTicket(context: ProjectContext, id: string, status: TicketStatus): TicketMutation {
   return writeTicketUpdate(context, id, current => {
+    if (current.archived && status === TicketStatus.open) {
+      throw new Error(`Cannot reopen archived ticket ${JSON.stringify(id)}. Move it to the regular ticket directory first.`);
+    }
+
     const allowed: readonly TicketStatus[] = TICKET_TRANSITION_SOURCES[status];
     if (!allowed.includes(current.status)) {
       const sources = new Intl.ListFormat('en', { type: 'disjunction' }).format(allowed);
@@ -82,6 +87,30 @@ export function removeTicketDependency(context: ProjectContext, id: string, depe
   });
 }
 
+/**
+ * Reread and prepare a ticket replacement while preserving its stored path and mode.
+ * The caller validates the proposed graph before committing the replacement.
+ * @throws If the document cannot be read, no longer has the expected ID, or the update is invalid.
+ */
+export function prepareTicketUpdate(
+  workspaceDirectory: string,
+  existing: Ticket,
+  getChanges: (current: Ticket) => TicketChanges,
+) {
+  const { id, sourcePath } = existing;
+  const { destination, text, replacementMode } =
+    withTicketFileContext(() => readDocumentForUpdate(workspaceDirectory, sourcePath));
+
+  const { value: current, metadata } = parseTicketWithMetadata(text, sourcePath);
+  if (current.id !== id) throw new Error(`Ticket ID changed at ${JSON.stringify(sourcePath)}. Retry with the current ID.`);
+
+  const location = existing.archived ? { archived: true } as const : {};
+  const document = serializeTicket({ ...current, ...getChanges({ ...current, ...location }), id }, metadata);
+  const ticket = { ...parseTicket(document, sourcePath), ...location };
+
+  return { ticket, destination, document, replacementMode };
+}
+
 function writeTicketUpdate(
   context: ProjectContext,
   id: string,
@@ -93,14 +122,9 @@ function writeTicketUpdate(
   const existing = currentGraph.byId.get(id);
   if (existing === undefined) throw new Error(`Unknown ticket ${JSON.stringify(id)}.`);
 
-  const { sourcePath } = existing;
-  const { destination, text, replacementMode } =
-    withTicketFileContext(() => readDocumentForUpdate(context.directory, sourcePath));
-  const { value: current, metadata } = parseTicketWithMetadata(text, sourcePath);
-  if (current.id !== id) throw new Error(`Ticket ID changed at ${JSON.stringify(sourcePath)}. Retry with the current ID.`);
+  const { ticket, destination, document, replacementMode } =
+    prepareTicketUpdate(context.directory, existing, current => getChanges(current, currentGraph));
 
-  const document = serializeTicket({ ...current, ...getChanges(current, currentGraph), id }, metadata);
-  const ticket = parseTicket(document, sourcePath);
   const graph = buildTicketGraph(tickets.map(candidate => candidate.id === id ? ticket : candidate), catalog);
 
   withTicketFileContext(() => commitDocument(destination, document, { replacementMode }));

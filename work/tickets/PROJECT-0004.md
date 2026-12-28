@@ -3,7 +3,7 @@
   "id": "PROJECT-0004",
   "title": "Implement ticket and project retention",
   "project": "projects",
-  "status": "open",
+  "status": "done",
   "priority": 1,
   "blockedBy": ["PROJECT-0003", "TICKET-0005", "TICKET-0006"],
   "createdAt": "2026-12-21T20:00:04Z"

@@ -1,10 +1,12 @@
 import { lstatSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIGURATION_FILENAME, resolveProjectRoot, type ProjectRootOptions } from '../project-root/index.ts';
-import { DEFAULT_ARCHIVE_DIRECTORY, DEFAULT_WORKSPACE_DIRECTORY, SCHEMA_VERSION } from './config.ts';
+import {
+  DEFAULT_ARCHIVE_DIRECTORY, DEFAULT_RETENTION_STRATEGY, DEFAULT_WORKSPACE_DIRECTORY, SCHEMA_VERSION,
+} from './config.ts';
 import { PathValidationError } from './path-errors.ts';
-import { resolveArchiveDirectory, resolveWorkspaceDirectory } from './paths.ts';
-import type { ProjectContext, RetentionPolicy } from './types.ts';
+import { overlaps, resolveArchiveDirectory, resolveWorkspaceDirectory } from './paths.ts';
+import { isRetentionStrategy, RetentionStrategy, type ProjectContext, type RetentionPolicy } from './types.ts';
 
 /**
  * Discover a project and validate its configuration without reading entity
@@ -30,15 +32,19 @@ export function loadProjectContext(options?: ProjectRootOptions): ProjectContext
     const retention = config.retention === undefined ? {} : config.retention;
     if (!isConfigurationObject(retention)) throw new Error('retention must be an object.');
 
+    const tickets = parseRetention(retention.tickets, 'tickets', directory, activeDirectories);
+    const projects = parseRetention(retention.projects, 'projects', directory, activeDirectories);
+    if (tickets.strategy === RetentionStrategy.archive && projects.strategy === RetentionStrategy.archive
+      && overlaps(tickets.directory, projects.directory)) {
+      throw new Error('retention.tickets.directory and retention.projects.directory must not overlap.');
+    }
+
     return {
       root,
       directory,
       ticketsDirectory,
       projectsDirectory,
-      retention: {
-        tickets: parseRetention(retention.tickets, 'tickets', directory, activeDirectories),
-        projects: parseRetention(retention.projects, 'projects', directory, activeDirectories),
-      },
+      retention: { tickets, projects },
     };
   } catch (cause) {
     const detail = cause instanceof Error ? cause.message : String(cause);
@@ -65,27 +71,27 @@ function parseRetention(
   workspace: string,
   activeDirectories: readonly string[],
 ): RetentionPolicy {
-  if (policy === undefined) return { strategy: 'preserve' };
-
+  const configuredPolicy = policy === undefined ? { strategy: DEFAULT_RETENTION_STRATEGY } : policy;
   const field = `retention.${entity}`;
-  if (!isConfigurationObject(policy)) throw new Error(`${field} must be an object.`);
+  if (!isConfigurationObject(configuredPolicy)) throw new Error(`${field} must be an object.`);
 
-  const { strategy } = policy;
-  if (strategy === 'preserve' || strategy === 'delete') {
-    if (Object.hasOwn(policy, 'directory')) {
+  const { strategy } = configuredPolicy;
+  if (!isRetentionStrategy(strategy)) {
+    const choices = new Intl.ListFormat('en', { type: 'disjunction' }).format(Object.values(RetentionStrategy));
+    throw new Error(`${field}.strategy must be ${choices}.`);
+  }
+
+  if (strategy !== RetentionStrategy.archive) {
+    if (Object.hasOwn(configuredPolicy, 'directory')) {
       throw new Error(`${field}.directory is only allowed for the archive strategy.`);
     }
 
     return { strategy };
   }
 
-  if (strategy !== 'archive') {
-    throw new Error(`${field}.strategy must be preserve, archive, or delete.`);
-  }
-
-  const archivePath = policy.directory === undefined
+  const archivePath = configuredPolicy.directory === undefined
     ? join(DEFAULT_ARCHIVE_DIRECTORY, entity)
-    : policy.directory;
+    : configuredPolicy.directory;
 
   const directory = withPathField(`${field}.directory`, () =>
     resolveArchiveDirectory(workspace, archivePath, activeDirectories),

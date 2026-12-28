@@ -10,3 +10,4 @@ export { MAX_FILENAME_BYTES } from './config.ts';
 export { markdownFilename } from './filename.ts';
 export { commitDocument, DocumentPathError, DocumentWriteError, readDocumentForUpdate, resolveDocumentDestination } from './mutations.ts';
 export { documentTitleHeading, normalizeDocumentTitle } from './title.ts';
+export { archiveDocument, assertArchiveDestinationAvailable, deleteDocument } from './mutations.ts';

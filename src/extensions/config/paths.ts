@@ -86,6 +86,7 @@ function isBelow(parent: string, path: string): boolean {
   return child !== '' && child !== '..' && !child.startsWith(`..${sep}`) && !isAbsolute(child);
 }
 
-function overlaps(first: string, second: string): boolean {
+/** Check whether either resolved directory contains or equals the other. */
+export function overlaps(first: string, second: string): boolean {
   return relative(first, second) === '' || isBelow(first, second) || isBelow(second, first);
 }

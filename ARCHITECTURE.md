@@ -90,9 +90,11 @@ test files themselves.
   prepares safe replacement paths for stored documents. Ticket and project code
   supplies the metadata marker, validates its fields, and chooses which
   directories and files to use.
-- `src/extensions/workspace/` assembles the validated project catalog and ticket
-  graph and coordinates project writes that depend on both. The project
-  extension supplies the project lifecycle rules and document format.
+- `src/extensions/workspace/` assembles the validated project catalog and
+  ticket graph, coordinates ticket and project lifecycle writes, and applies
+  retention after terminal transitions. The retention coordinator uses the
+  same catalog and graph for pending retention, cleanup previews, and validated
+  archive and deletion operations.
 
 ## Extension layout
 

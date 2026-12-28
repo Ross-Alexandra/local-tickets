@@ -1,4 +1,4 @@
-import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, unlinkSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { writeDocumentFile } from './atomic-write.ts';
 import type { DocumentWriteOptions } from './types.ts';
@@ -22,13 +22,8 @@ export function resolveDocumentDestination(workspace: string, sourcePath: string
  * @throws If the destination escapes the workspace or is not a readable regular file.
  */
 export function readDocumentForUpdate(workspace: string, sourcePath: string) {
-  const destination = resolveDocumentDestination(workspace, sourcePath);
-  const stat = lstatSync(destination);
-  if (!stat.isFile()) {
-    throw new DocumentPathError('not-regular-file', sourcePath);
-  }
-
-  return { destination, text: readFileSync(destination, 'utf8'), replacementMode: stat.mode & 0o777 };
+  const { destination, replacementMode } = resolveStoredDocument(workspace, sourcePath);
+  return { destination, text: readFileSync(destination, 'utf8'), replacementMode };
 }
 
 /** A document path that cannot be used for the requested operation. */
@@ -67,6 +62,38 @@ export function commitDocument(destination: string, document: string, options?: 
   } catch (cause) {
     throw new DocumentWriteError(destination, cause);
   }
+}
+
+/** Check that an archive destination is free, including paths the store does not index. */
+export function assertArchiveDestinationAvailable(destination: string): void {
+  if (lstatSync(destination, { throwIfNoEntry: false })) {
+    throw new Error(`Archive destination ${JSON.stringify(destination)} is already occupied.`);
+  }
+}
+
+/** Move a stored document into a validated archive on the same filesystem. */
+export function archiveDocument(workspace: string, sourcePath: string, archiveDirectory: string): void {
+  const { destination: source } = resolveStoredDocument(workspace, sourcePath);
+  const archivePath = join(archiveDirectory, basename(source));
+  assertArchiveDestinationAvailable(archivePath);
+  mkdirSync(archiveDirectory, { recursive: true });
+  const destination = resolveDocumentDestination(workspace, archivePath);
+  assertArchiveDestinationAvailable(destination);
+  renameSync(source, destination);
+}
+
+/** Remove a regular stored document from within the workspace. */
+export function deleteDocument(workspace: string, sourcePath: string): void {
+  const { destination } = resolveStoredDocument(workspace, sourcePath);
+  unlinkSync(destination);
+}
+
+function resolveStoredDocument(workspace: string, sourcePath: string) {
+  const destination = resolveDocumentDestination(workspace, sourcePath);
+  const stat = lstatSync(destination);
+  if (!stat.isFile()) throw new DocumentPathError('not-regular-file', sourcePath);
+
+  return { destination, replacementMode: stat.mode & 0o777 };
 }
 
 function formatPathFailure(reason: DocumentPathError['reason'], path: string, resource: string): string {

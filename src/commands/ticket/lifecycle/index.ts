@@ -1,4 +1,5 @@
-import { TicketStatus, transitionTicket } from '../../../extensions/tickets/index.ts';
+import { TicketStatus } from '../../../extensions/tickets/index.ts';
+import { transitionWorkspaceTicket } from '../../../extensions/workspace/index.ts';
 import { ArgumentResultKind, defineCommand } from '../../command.ts';
 import { parseDocumentId } from '../../document-arguments.ts';
 import { runTicketMutation } from '../mutation.ts';
@@ -26,7 +27,7 @@ function defineLifecycleCommand(name: string, description: string, status: Ticke
       text: `ticket ${name} requires exactly one nonblank ticket ID.`,
     },
     run({ id, json }, context) {
-      return runTicketMutation(context, json, projectContext => transitionTicket(projectContext, id, status));
+      return runTicketMutation(context, json, workspace => transitionWorkspaceTicket(workspace, id, status));
     },
   });
 }

@@ -1,5 +1,5 @@
 import type { ProjectTransition } from '../../../extensions/projects/index.ts';
-import { transitionProject } from '../../../extensions/workspace/index.ts';
+import { transitionWorkspaceProject } from '../../../extensions/workspace/index.ts';
 import { ArgumentResultKind, defineCommand } from '../../command.ts';
 import { parseDocumentId } from '../../document-arguments.ts';
 import { runProjectMutation } from '../mutation.ts';
@@ -24,7 +24,7 @@ function defineLifecycleCommand(name: ProjectTransition, description: string) {
       text: `project ${name} requires exactly one nonblank project ID.`,
     },
     run({ id, json }, context) {
-      return runProjectMutation(context, json, workspace => transitionProject(workspace, id, name));
+      return runProjectMutation(context, json, workspace => transitionWorkspaceProject(workspace, id, name));
     },
   });
 }

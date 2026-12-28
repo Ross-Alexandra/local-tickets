@@ -203,6 +203,7 @@ describe('workspace configuration', () => {
   });
 
   it.each([
+    {},
     { strategy: 'unknown' },
     { strategy: 'delete', directory: 'history' },
     { strategy: 'preserve', directory: 'history' },
@@ -238,5 +239,12 @@ describe('workspace configuration', () => {
     configure({ retention: { tickets: { strategy: 'archive', directory: 'archive' } } });
 
     expect(() => loadProjectContext({ root })).toThrow(/must not overlap/u);
+  });
+
+  it.each(['history', 'history/projects'])('rejects overlapping archives at %s', directory => {
+    configure({
+      retention: { tickets: { strategy: 'archive', directory: 'history' }, projects: { strategy: 'archive', directory } },
+    });
+    expect(() => loadProjectContext({ root })).toThrow(/retention.tickets.directory and retention.projects.directory must not overlap/u);
   });
 });

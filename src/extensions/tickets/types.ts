@@ -30,13 +30,15 @@ export interface Ticket {
   readonly createdAt: string;
   readonly title: string;
   readonly sourcePath: string;
+  /** Present for tickets stored in the configured archive. */
+  readonly archived?: true;
 
   /** The original document text following the metadata comment. */
   readonly body: string;
 }
 
 /** Ticket document contents without filesystem information. */
-export type TicketContent = Omit<Ticket, 'sourcePath'>;
+export type TicketContent = Omit<Ticket, 'sourcePath' | 'archived'>;
 
 /** Contents of a new ticket, with optional explicit ID and project selection. */
 export type NewTicket = Omit<TicketContent, 'id' | 'project'> & {

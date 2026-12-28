@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -186,7 +186,7 @@ describe('read-only workspace commands', () => {
 
     const expectedValidation = {
       status: 0,
-      stdout: '{"valid":true,"projects":4,"tickets":10}\n',
+      stdout: '{"valid":true,"projects":4,"tickets":10,"pendingRetention":[]}\n',
       stderr: '',
     };
     expect(runCli(['validate', '--json'], root)).toEqual(expectedValidation);
@@ -820,18 +820,23 @@ describe('project lifecycle commands', () => {
     expect(runCli(['ticket', 'done', 'CORE-0001'], root).status).toBe(0);
     const show = () => runCli(['project', 'show', 'core', '--json'], root).stdout;
     expect(JSON.parse(show())).toMatchObject({ status: 'active', body });
-    const tickets = ['CORE-0001', 'LAB-0001'].map(id => join(root, 'work', 'tickets', id + '.md'));
-    tickets.push(join(ticketArchive, 'CORE-0002.md'));
+    const tickets = [
+      join(ticketArchive, 'CORE-0001.md'),
+      join(ticketArchive, 'CORE-0002.md'),
+      join(root, 'work', 'tickets', 'LAB-0001.md'),
+    ];
     const snapshots = tickets.map(path => readFileSync(path));
 
     const close = runCli(['project', 'close', 'core', '--json'], root);
     expect(close).toMatchObject({ status: 0, stderr: '' });
     expect(JSON.parse(close.stdout)).toMatchObject({
-      status: 'closed', closedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
+      status: 'closed', archived: true, closedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
     });
     expect(JSON.parse(show())).toMatchObject({ status: 'closed', body });
     expect(runCli(['ticket', 'add', 'Later work', '--project', 'core'], root).status).toBe(1);
 
+    expect(runCli(['project', 'reopen', 'core'], root).status).toBe(1);
+    renameSync(join(archive, 'custom-name.md'), projectFile);
     const reopen = runCli(['project', 'reopen', 'core', '--json'], root);
     expect(reopen).toMatchObject({ status: 0, stderr: '' });
     const reopened: unknown = JSON.parse(reopen.stdout);
@@ -852,6 +857,146 @@ describe('project lifecycle commands', () => {
     expect(newTicket).toMatchObject({ status: 0, stderr: '' });
     expect(JSON.parse(newTicket.stdout)).toMatchObject({ id: 'CORE-0003', project: 'core' });
     expect(runCli(['validate'], root)).toMatchObject({ status: 0, stderr: '' });
+  });
+});
+
+describe('retention commands', () => {
+  test('registers clean and rejects positional arguments before discovery', () => {
+    expect(runCli(['clean', '--help'], directory).stdout).toContain('Usage: local-tickets clean [--dry-run]');
+    expect(runCli(['clean', 'extra'], directory)).toMatchObject({
+      status: 1, stderr: expect.stringContaining('takes no positional arguments'),
+    });
+  });
+
+  test.each([
+    ['preserve', 'preserve'], ['preserve', 'archive'],
+    ['archive', 'preserve'], ['archive', 'archive'],
+    ['delete', 'preserve'], ['delete', 'archive'], ['delete', 'delete'],
+  ])('applies ticket %s and project %s retention independently', (tickets, projects) => {
+    const root = makeMutationWorkspace();
+    const work = join(root, 'work');
+    configureRetention(root, {
+      tickets: tickets === 'archive' ? { strategy: tickets, directory: 'history/work' } : { strategy: tickets },
+      projects: { strategy: projects },
+    });
+    writeProject(root, 'core');
+    writeProject(root, 'lab', { default: true });
+    writeTicket(root, 'core', 'CORE-1', { status: 'doing' });
+    writeTicket(root, 'lab', 'LAB-1', { blockedBy: ['CORE-1'] }, '\n\nMention CORE-1 in prose.');
+    expect(runCli(['ticket', 'done', 'CORE-1', '--json'], root)).toMatchObject({ status: 0, stderr: '' });
+    expect(runCli(['project', 'list'], root).stdout).toContain('core');
+    expect(runCli(['ticket', 'list'], root).stdout).not.toContain('CORE-1');
+    const terminal = runCli(['ticket', 'show', 'CORE-1'], root);
+    expect(terminal.status).toBe(tickets === 'delete' ? 1 : 0);
+    expect(existsSync(join(work, 'tickets', 'CORE-1.md'))).toBe(tickets === 'preserve');
+    expect(existsSync(join(work, 'history/work', 'CORE-1.md'))).toBe(tickets === 'archive');
+    const dependent = runCli(['ticket', 'show', 'LAB-1', '--json'], root);
+    expect(JSON.parse(dependent.stdout)).toMatchObject({
+      body: '\n\nMention CORE-1 in prose.',
+      blockedBy: tickets === 'delete' ? [] : ['CORE-1'],
+      readiness: { state: 'ready' },
+    });
+
+    expect(runCli(['project', 'close', 'core', '--json'], root)).toMatchObject({ status: 0, stderr: '' });
+    expect(runCli(['project', 'list'], root).stdout).not.toContain('core');
+    expect(runCli(['project', 'list', '--closed'], root).stdout.includes('core')).toBe(projects !== 'delete');
+    expect(existsSync(join(work, 'projects', 'core.md'))).toBe(projects === 'preserve');
+    expect(existsSync(join(work, 'archive/projects', 'core.md'))).toBe(projects === 'archive');
+    expect(runCli(['clean'], root).stdout).toBe('No pending retention.\n');
+  });
+
+  test.each(['preserve', 'archive'])('refuses project deletion configurations with %s tickets', strategy => {
+    const root = makeMutationWorkspace();
+    configureRetention(root, { tickets: { strategy }, projects: { strategy: 'delete' } });
+    writeProject(root, 'core', { status: 'closed', closedAt: createdAt });
+    writeTicket(root, 'core', 'CORE-1', { status: 'done' });
+    if (strategy === 'archive') {
+      const archive = join(root, 'work', 'archive', 'tickets');
+      mkdirSync(archive, { recursive: true });
+      renameSync(join(root, 'work', 'tickets', 'CORE-1.md'), join(archive, 'CORE-1.md'));
+    }
+    expect(runCli(['clean'], root)).toMatchObject({
+      status: 1, stderr: expect.stringContaining('requires ticket delete retention'),
+    });
+    expect(existsSync(join(root, 'work', 'projects', 'core.md'))).toBe(true);
+  });
+
+  test('keeps cancelled dependencies blocked and reconciles a chain before deleting its project', () => {
+    const root = makeMutationWorkspace();
+    configureRetention(root, { tickets: { strategy: 'delete' }, projects: { strategy: 'delete' } });
+    writeProject(root, 'core');
+    writeProject(root, 'lab', { default: true });
+    writeTicket(root, 'core', 'A');
+    writeTicket(root, 'core', 'B', { status: 'cancelled', blockedBy: ['A'] });
+    writeTicket(root, 'lab', 'C', { blockedBy: ['B'] });
+    writeTicket(root, 'lab', 'D', { status: 'done' });
+    expect(runCli(['ticket', 'cancel', 'A'], root)).toMatchObject({
+      status: 0, stderr: expect.stringContaining('referenced by tickets "B"'),
+    });
+    expect(runCli(['project', 'close', 'core'], root)).toMatchObject({
+      status: 0, stderr: expect.stringContaining('still owns tickets "A", "B"'),
+    });
+    expect(runCli(['validate', '--json'], root).stdout).toContain('"blockedBy":["A","B"]');
+    expect(runCli(['clean'], root).stdout).toContain('referenced by tickets "C"');
+    const blocked = runCli(['ticket', 'show', 'C', '--json'], root);
+    expect(JSON.parse(blocked.stdout)).toMatchObject({ readiness: { state: 'blocked', unsatisfiedDependencies: ['B'] } });
+    writeTicket(root, 'lab', 'C', { status: 'done', blockedBy: ['B'] });
+
+    const paths = ['tickets/A.md', 'tickets/B.md', 'tickets/C.md', 'projects/core.md'].map(path => join(root, 'work', path));
+    const before = paths.map(path => readFileSync(path));
+    expect(runCli(['clean', '--dry-run'], root).stdout).toBe(
+      'Would delete ticket "C".\nWould delete ticket "B".\nWould delete ticket "A".\nWould delete project "core".\n',
+    );
+    expect(paths.map(path => readFileSync(path))).toEqual(before);
+    expect(runCli(['clean'], root).stdout).toBe(
+      'Deleted ticket "C".\nDeleted ticket "B".\nDeleted ticket "A".\nDeleted project "core".\n',
+    );
+    expect(paths.some(existsSync)).toBe(false);
+    expect(runCli(['clean'], root).stdout).toBe('No pending retention.\n');
+  });
+
+  test('previews manual archive work without creating directories and retries a collision', () => {
+    const root = makeMutationWorkspace();
+    const work = join(root, 'work');
+    configureRetention(root, { tickets: { strategy: 'archive' }, projects: { strategy: 'archive' } });
+    writeProject(root, 'core', { status: 'closed', closedAt: createdAt });
+    writeTicket(root, 'core', 'CORE-1', { status: 'done' });
+    expect(runCli(['clean', '--dry-run'], root).stdout).toBe('Would archive ticket "CORE-1".\nWould archive project "core".\n');
+    expect(existsSync(join(work, 'archive'))).toBe(false);
+    const collision = join(work, 'archive/tickets/CORE-1.md');
+    mkdirSync(collision, { recursive: true });
+    expect(runCli(['clean', '--dry-run'], root)).toMatchObject({
+      status: 1, stderr: expect.stringContaining('already occupied'),
+    });
+    expect(runCli(['clean'], root)).toMatchObject({ status: 1, stderr: expect.stringContaining('already occupied') });
+    expect(existsSync(join(work, 'tickets/CORE-1.md'))).toBe(true);
+    renameSync(collision, join(work, 'archive/tickets/other'));
+    expect(runCli(['clean'], root).stdout).toBe('Archived ticket "CORE-1".\nArchived project "core".\n');
+  });
+
+  test.each(['archive', 'delete'])('applies %s immediately to an unreferenced cancelled ticket', strategy => {
+    const root = makeMutationWorkspace();
+    configureRetention(root, { tickets: { strategy } });
+    writeProject(root, 'core');
+    writeTicket(root, 'core', 'CORE-1');
+    expect(runCli(['ticket', 'cancel', 'CORE-1'], root)).toMatchObject({ status: 0, stderr: '' });
+    expect(existsSync(join(root, 'work/tickets/CORE-1.md'))).toBe(false);
+    const archivePath = join(root, 'work/archive/tickets/CORE-1.md');
+    expect(existsSync(archivePath)).toBe(strategy === 'archive');
+  });
+
+  test('requires an archived ticket to be terminal and moved back before reopening', () => {
+    const root = makeMutationWorkspace();
+    configureRetention(root, { tickets: { strategy: 'archive' } });
+    writeProject(root, 'core');
+    writeTicket(root, 'core', 'CORE-1');
+    expect(runCli(['ticket', 'cancel', 'CORE-1'], root).status).toBe(0);
+    expect(runCli(['ticket', 'reopen', 'CORE-1'], root).stderr).toContain('Move it to the regular ticket directory');
+    writeTicket(root, 'core', 'CORE-2');
+    renameSync(join(root, 'work/tickets/CORE-2.md'), join(root, 'work/archive/tickets/CORE-2.md'));
+    expect(runCli(['validate'], root)).toMatchObject({
+      status: 1, stderr: expect.stringContaining('must be terminal'),
+    });
   });
 });
 
@@ -883,14 +1028,18 @@ function makeMutationWorkspace() {
 }
 
 function addProjectArchive(root: string): string {
-  writeFileSync(join(root, '.local-tickets'), JSON.stringify({
-    schemaVersion: 1,
-    directory: 'work',
-    retention: { tickets: { strategy: 'archive' }, projects: { strategy: 'archive' } },
-  }));
+  configureRetention(root, { tickets: { strategy: 'archive' }, projects: { strategy: 'archive' } });
   const path = join(root, 'work', 'archive', 'projects');
   mkdirSync(path, { recursive: true });
   return path;
+}
+
+function configureRetention(root: string, retention: object): void {
+  writeFileSync(join(root, '.local-tickets'), JSON.stringify({
+    schemaVersion: 1,
+    directory: 'work',
+    retention,
+  }));
 }
 
 function writeProject(workspace: string, id: string, fields: Record<string, unknown> = {}) {

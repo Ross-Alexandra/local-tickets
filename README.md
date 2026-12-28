@@ -80,7 +80,8 @@ selected project must be active.
 
 Lifecycle commands preserve the Markdown body. Dependencies are satisfied
 only while the referenced ticket is `done`. Reopening a ticket in a closed
-project requires reopening the project first.
+project requires reopening the project first. To reopen an archived ticket,
+first move its Markdown file to the regular `tickets/` directory.
 
 `ticket priority` sets the ticket's base priority using the same non-negative
 safe integer range as `ticket add`. In the example, `--on LAB-0001` makes
@@ -127,13 +128,38 @@ clears it. Lifecycle commands preserve the project body and existing ticket
 IDs. To reopen an archived project, first move its Markdown file to the regular
 `projects/` directory.
 
+## Retention and cleanup
+
+Set `retention.tickets` and `retention.projects` in `.local-tickets`. Each
+defaults to `{"strategy":"preserve"}`. Retention runs after `ticket done`,
+`ticket cancel`, and `project close`.
+
+- `preserve` keeps the document in its regular directory. The default active
+  views hide terminal tickets and closed projects.
+- `archive` moves the document under the workspace. Set an optional
+  workspace-relative `directory` or use the defaults `archive/tickets` and
+  `archive/projects`. Archives must be separate from each other and the
+  regular directories. Archived documents remain visible to `show`, status
+  filters, and workspace validation.
+- `delete` removes a done ticket after updating the metadata of all tickets
+  that depend on it. A cancelled ticket stays pending while any ticket
+  depends on it. Project deletion requires a closed project with no tickets
+  and requires ticket delete retention whenever tickets are present.
+
+Use `validate` to see pending retention, including after manual status edits.
+Run `clean --dry-run` to preview cleanup, or `clean` to apply it. Blocked
+retention is reported with the IDs involved. An operational failure exits
+with status 1. A lifecycle status may already be committed, and earlier
+cleanup actions may have succeeded. Resolve the reported failure and rerun
+`clean`. Run workspace writes and manual edits one at a time.
+
 ## JSON output and exit status
 
 `--json` writes one newline-terminated JSON value to stdout.
 
 | Command | JSON value |
 | --- | --- |
-| `validate` | Object with `valid: true` and integer counts `projects` and `tickets`. |
+| `validate` | Object with `valid: true`, integer counts `projects` and `tickets`, and a `pendingRetention` array. Entries contain `entity`, `id`, and `strategy`, with a `blockedBy` array of ticket IDs when applicable. |
 | `ticket list` | Array of ticket summaries in priority order. An empty list is `[]`. |
 | `ticket next` | One ticket summary, or `null` when no ticket qualifies. |
 | `ticket show` | One ticket summary with a `body` string containing the exact Markdown after the metadata comment. |
