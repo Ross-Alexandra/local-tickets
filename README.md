@@ -161,6 +161,18 @@ JSON object. Use the ID as the filename stem. The CLI reads the JSON title,
 so update the heading too when renaming by hand. Keep timestamps in ISO 8601
 format with a timezone. Run `./work/lt validate` after manual changes.
 
+Use `edit-title` to update the JSON title and Markdown heading together.
+Specify the entity type because tickets and projects can share an ID.
+
+```sh
+./work/lt edit-title ticket MAIN-0001 "Add document autosave"
+./work/lt edit-title project main "Core implementation"
+```
+
+Supply a nonblank, single-line title. The command replaces a level-one
+heading (`# Title`) on the first nonblank body line. Otherwise it inserts a
+heading above the existing content. The ID, file path and status stay the same.
+
 For example, `work/projects/main.md` describes the project and how to
 recognize completion.
 

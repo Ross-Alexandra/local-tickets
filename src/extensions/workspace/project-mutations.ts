@@ -1,11 +1,12 @@
 import { join } from 'node:path';
 import type { ProjectContext } from '../config/index.ts';
 import {
-  commitDocument, DocumentPathError, DocumentWriteError, markdownFilename, readDocumentForUpdate, resolveDocumentDestination,
+  commitDocument, DocumentPathError, DocumentWriteError, markdownFilename, readDocumentForUpdate, replaceDocumentTitleHeading,
+  resolveDocumentDestination,
 } from '../documents/index.ts';
 import {
-  buildProjectCatalog, parseProject, parseProjectWithMetadata, serializeNewProject, serializeProjectTransition,
-  type NewProject, type ProjectMutation, type ProjectTransition,
+  buildProjectCatalog, parseProject, parseProjectWithMetadata, serializeNewProject, serializeProject, serializeProjectTransition,
+  type NewProject, type ProjectMutation, type ProjectTransition, type StoredProject,
 } from '../projects/index.ts';
 import { buildTicketGraph } from '../tickets/index.ts';
 import { loadWorkspaceFromContext } from './store.ts';
@@ -43,6 +44,29 @@ export function transitionProject(
   transition: ProjectTransition,
   now = new Date().toISOString(),
 ): ProjectMutation {
+  return writeProjectUpdate(context, id, (current, metadata, projects) => {
+    const document = serializeProjectTransition(current, metadata, transition, now);
+    if (transition === 'close' && buildProjectCatalog(projects).defaultProject?.id === id) {
+      throw new Error(`Cannot close default project ${JSON.stringify(id)}. Select another default in project metadata first.`);
+    }
+
+    return document;
+  });
+}
+
+/** Update the project title and heading together using the current stored body. */
+export function editProjectTitle(context: ProjectContext, id: string, title: string): ProjectMutation {
+  return writeProjectUpdate(context, id, (current, metadata) => {
+    const body = replaceDocumentTitleHeading(current.body, title);
+    return serializeProject({ ...metadata, title }, body);
+  });
+}
+
+function writeProjectUpdate(
+  context: ProjectContext,
+  id: string,
+  serialize: (current: StoredProject, metadata: Record<string, unknown>, projects: readonly StoredProject[]) => string,
+): ProjectMutation {
   const workspace = loadWorkspaceFromContext(context);
   const existing = workspace.catalog.byId.get(id);
   if (existing === undefined) throw new Error(`Unknown project ${JSON.stringify(id)}.`);
@@ -53,14 +77,9 @@ export function transitionProject(
   const { value: current, metadata } = parseProjectWithMetadata(text, sourcePath);
   if (current.id !== id) throw new Error(`Project ID changed at ${JSON.stringify(sourcePath)}. Retry with the current ID.`);
 
-  const document = serializeProjectTransition({ ...current, archived }, metadata, transition, now);
-  const currentProjects = [...workspace.catalog.byId.values()].map(candidate => candidate.id === id
-    ? { ...current, archived }
-    : candidate);
-  if (transition === 'close' && buildProjectCatalog(currentProjects).defaultProject?.id === id) {
-    throw new Error(`Cannot close default project ${JSON.stringify(id)}. Select another default in project metadata first.`);
-  }
-
+  const stored = { ...current, archived };
+  const currentProjects = [...workspace.catalog.byId.values()].map(candidate => candidate.id === id ? stored : candidate);
+  const document = serialize(stored, metadata, currentProjects);
   const project = { ...parseProject(document, sourcePath), archived };
   const catalog = buildProjectCatalog(currentProjects.map(candidate => candidate.id === id ? project : candidate));
   buildTicketGraph([...workspace.graph.byId.values()], catalog);

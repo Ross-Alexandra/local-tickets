@@ -12,3 +12,7 @@ Run these commands from the repository root.
 
 Only completed dependencies unblock tickets. Use `./work/lt project list`
 to check project status. Review completion criteria before closing projects.
+
+Use `./work/lt edit-title ticket ID "New title"` or
+`./work/lt edit-title project ID "New title"` to update the JSON title and
+Markdown heading together.

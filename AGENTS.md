@@ -15,5 +15,6 @@ Leave completed tickets and projects in place as historical examples.
 
 Use `--project setup`, `--project tickets` or `--project projects` when
 adding work. Priorities are 0 (urgent), 1 (high), 2 (normal) and 3 (low).
-When renaming a ticket or project manually, update both the JSON title and
-the visible Markdown heading. See [SETUP-0005](work/tickets/SETUP-0005.md).
+Use `./work/lt edit-title ticket ID "New title"` or
+`./work/lt edit-title project ID "New title"` to update the JSON title and
+visible Markdown heading together.

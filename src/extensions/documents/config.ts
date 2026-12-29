@@ -29,3 +29,6 @@ export const TITLE_LINE_BREAK = /[\r\n\u2028\u2029]/u;
 
 /** Markdown syntax that needs escaping in a heading's literal title. */
 export const TITLE_MARKDOWN_SYNTAX = /[\\`*_[\]<>&#~]/gu;
+
+/** Match an ATX level-one heading after optional blank lines, excluding indented code. */
+export const LEADING_TITLE_HEADING = /^((?:[ \t]*\r?\n)* {0,3})#(?:[ \t][^\r\n]*)?(?=\r?\n|$)/u;

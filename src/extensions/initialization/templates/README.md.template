@@ -15,6 +15,13 @@ Use `{{launcher}} project add ID` to plan another project and
 `{{launcher}} project start ID` to activate it. Select it with
 `--project ID` when adding tickets.
 
+Update the JSON title and Markdown heading together with a single-line title.
+
+```sh
+{{launcher}} edit-title ticket MAIN-0001 "Add document autosave"
+{{launcher}} edit-title project main "Core implementation"
+```
+
 Run `{{launcher}} init` with the original installation options to restore
 missing files. Preview pending retention with `{{launcher}} clean --dry-run`
 before applying it with `{{launcher}} clean`.

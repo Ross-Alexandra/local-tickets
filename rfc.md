@@ -216,9 +216,9 @@ Required project metadata is:
 `project add` and `init` write the project title to metadata and use it for the
 initial Markdown heading when generating a project document. The CLI reads the
 metadata title. If a manual edit makes the two differ, rendered Markdown
-displays the body’s heading and the CLI displays the metadata title. When
-renaming a project manually, edit both places if you want them to match. The
-body can omit the heading.
+displays the body’s heading and the CLI displays the metadata title. Use
+`edit-title project ID "New title"` to update both together. If the body
+lacks a leading title heading, the command inserts one.
 
 The lifecycle is `planned` to `active` to `closed`. A closed project may be
 reopened to `active`. Closing is explicit and requires every ticket in the
@@ -280,8 +280,8 @@ to parse without a YAML dependency.
 `ticket add` writes the supplied title to metadata and uses it for the initial
 Markdown heading. The CLI always reads the metadata title. If a manual edit
 makes the two differ, rendered Markdown displays the body’s heading and the CLI
-displays the metadata title. When renaming a ticket manually, edit both places
-if you want them to match. The body can omit the heading.
+displays the metadata title. Use `edit-title ticket ID "New title"` to update
+both together. If the body lacks a leading title heading, the command inserts one.
 
 ### Statuses
 

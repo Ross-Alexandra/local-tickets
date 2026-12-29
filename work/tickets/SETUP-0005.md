@@ -3,9 +3,12 @@
   "id": "SETUP-0005",
   "title": "Add a shared command for editing ticket and project titles",
   "project": "setup",
-  "status": "open",
+  "status": "done",
   "priority": 3,
-  "blockedBy": ["TICKET-0008", "SETUP-0004"],
+  "blockedBy": [
+    "TICKET-0008",
+    "SETUP-0004"
+  ],
   "createdAt": "2026-12-22T20:00:01Z"
 }
 -->

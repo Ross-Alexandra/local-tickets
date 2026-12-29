@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import process, { execPath } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, test } from '@jest/globals';
+import { parseDocumentMetadata } from './extensions/documents/index.ts';
 
 const require = createRequire(import.meta.url);
 const repo = fileURLToPath(new URL('..', import.meta.url));
@@ -494,6 +495,100 @@ describe('read-only workspace commands', () => {
       ['ticket', 'next', '--project', 'core', '--json'],
     ]) {
       expect(runCli(args, invalidRoot)).toEqual(expected);
+    }
+  });
+});
+
+describe('edit-title', () => {
+  test('advertises both namespaces outside a workspace', () => {
+    expect(runCli(['--help'], directory).stdout).toMatch(/edit-title +.*ticket or project/u);
+    const help = runCli(['help', 'edit-title'], directory);
+    expect(help).toMatchObject({
+      status: 0, stderr: '', stdout: expect.stringContaining('edit-title <ticket|project> <id> <title>'),
+    });
+    expect(runCli(['edit-title', '--help'], directory)).toEqual(help);
+  });
+
+  test.each([
+    ['ticket', 'A'], ['project', 'core', 'New', 'extra'], ['item', 'A', 'New'],
+    ['ticket', ' ', 'New'], ['ticket', 'A', '  '], ['project', 'core', 'two\nlines'],
+  ])('rejects invalid %s arguments before workspace discovery', (...args) => {
+    expect(runCli(['edit-title', ...args], directory)).toMatchObject({
+      status: 1, stdout: '', stderr: expect.stringContaining('edit-title'),
+    });
+  });
+
+  test.each(['ticket', 'project'])('edits only the selected %s at its stored path', entity => {
+    const root = makeMutationWorkspace();
+    const extra = { custom: { values: [1, 2] } };
+    writeProject(root, 'core', { ...extra, default: true, priorityAdjustment: 1 });
+    writeTicket(root, 'core', 'A');
+    writeTicket(root, 'core', 'core', { ...extra, blockedBy: ['A'] });
+    const ticket = join(root, 'work', 'tickets', 'core.md');
+    const project = join(root, 'work', 'projects', 'core.md');
+    const other = entity === 'ticket' ? project : ticket;
+    const untouched = readFileSync(other);
+    const target = join(root, 'work', entity + 's', 'custom.md');
+    renameSync(entity === 'ticket' ? ticket : project, target);
+    const original = readFileSync(target, 'utf8');
+    const rest = '\r\n\r\n## Details\r\n# Keep this\r\n';
+    writeFileSync(target, original + '\r\n\r\n# Stale' + rest);
+    chmodSync(target, 0o640);
+    const mode = statSync(target).mode;
+    const title = 'New *work*';
+
+    expect(runCli(['edit-title', entity, 'core', `  ${title}  `], root)).toMatchObject({
+      status: 0, stdout: expect.stringContaining(title), stderr: '',
+    });
+    const updated = readFileSync(target, 'utf8');
+    const marker = entity === 'ticket' ? 'local-tickets' : 'local-tickets-project';
+    const metadata = (text: string) => parseDocumentMetadata(text, marker).metadata;
+    expect(metadata(updated)).toEqual({ ...metadata(original), title });
+    expect(updated.slice(updated.indexOf('-->'))).toBe('-->\r\n\r\n# New \\*work\\*' + rest);
+    expect(statSync(target).mode).toBe(mode);
+    expect(readFileSync(other)).toEqual(untouched);
+  });
+
+  test.each(['ticket', 'project'])('repairs absent and stale %s headings even with unchanged metadata', entity => {
+    const root = makeMutationWorkspace();
+    writeProject(root, 'core');
+    writeTicket(root, 'core', 'core');
+    const path = join(root, 'work', entity + 's', 'core.md');
+    const original = readFileSync(path, 'utf8');
+    for (const heading of ['', '\n\n# Stale']) {
+      writeFileSync(path, original + heading + '\n\n## Notes\n');
+      expect(runCli(['edit-title', entity, 'core', 'core'], root).status).toBe(0);
+      expect(readFileSync(path, 'utf8')).toContain('-->\n\n# core\n\n## Notes\n');
+    }
+  });
+
+  test.each(['ticket', 'project'])('leaves files unchanged after failed %s edits', entity => {
+    const root = makeMutationWorkspace();
+    writeProject(root, 'core');
+    writeTicket(root, 'core', 'core');
+    const path = join(root, 'work', entity + 's', 'core.md');
+    const original = readFileSync(path);
+    for (const [id, title] of [['missing', 'New'], ['core', ' '], ['core', 'Bad\ntitle']] as const) {
+      expect(runCli(['edit-title', entity, id, title], root).status).toBe(1);
+      expect(readFileSync(path)).toEqual(original);
+    }
+
+    writeTicket(root, 'core', 'invalid', { blockedBy: ['missing'] });
+    expect(runCli(['edit-title', entity, 'core', 'New'], root).status).toBe(1);
+    expect(readFileSync(path)).toEqual(original);
+  });
+
+  test('edits archived documents in place without changing lifecycle state', () => {
+    const root = makeMutationWorkspace();
+    addProjectArchive(root);
+    writeProject(root, 'core', { status: 'closed', closedAt: createdAt });
+    writeTicket(root, 'core', 'A', { status: 'done' });
+    expect(runCli(['clean'], root).status).toBe(0);
+    for (const [entity, id, status] of [['ticket', 'A', 'done'], ['project', 'core', 'closed']] as const) {
+      expect(runCli(['edit-title', entity, id, 'New'], root).status).toBe(0);
+      const file = join(root, 'work', 'archive', entity + 's', id + '.md');
+      expect(readFileSync(file, 'utf8')).toContain(`"status": "${status}"`);
+      expect(readFileSync(file, 'utf8')).toContain('# New');
     }
   });
 });

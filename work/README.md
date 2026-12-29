@@ -15,6 +15,13 @@ Use `./work/lt project add ID` to plan another project and
 `./work/lt project start ID` to activate it. Select it with
 `--project ID` when adding tickets.
 
+Update the JSON title and Markdown heading together with a single-line title.
+
+```sh
+./work/lt edit-title ticket MAIN-0001 "Add document autosave"
+./work/lt edit-title project main "Core implementation"
+```
+
 Run `./work/lt init` with the original installation options to restore
 missing files. Preview pending retention with `./work/lt clean --dry-run`
 before applying it with `./work/lt clean`.

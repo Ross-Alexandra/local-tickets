@@ -1,7 +1,8 @@
 import { join } from 'node:path';
 import type { ProjectContext } from '../config/index.ts';
 import {
-  commitDocument, DocumentPathError, DocumentWriteError, markdownFilename, readDocumentForUpdate, resolveDocumentDestination,
+  commitDocument, DocumentPathError, DocumentWriteError, markdownFilename, readDocumentForUpdate, replaceDocumentTitleHeading,
+  resolveDocumentDestination,
 } from '../documents/index.ts';
 import { loadProjectCatalog, resolveTicketCreationProject } from '../projects/index.ts';
 import { TICKET_TRANSITION_SOURCES } from './config.ts';
@@ -42,6 +43,14 @@ export function createTicket(context: ProjectContext, contents: NewTicket): Tick
  */
 export function updateTicket(context: ProjectContext, id: string, changes: TicketChanges): TicketMutation {
   return writeTicketUpdate(context, id, () => changes);
+}
+
+/** Update the ticket title and heading together using the current stored body. */
+export function editTicketTitle(context: ProjectContext, id: string, title: string): TicketMutation {
+  return writeTicketUpdate(context, id, current => ({
+    title,
+    body: replaceDocumentTitleHeading(current.body, title),
+  }));
 }
 
 /**

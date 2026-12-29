@@ -12,3 +12,7 @@ Run these commands from the repository root.
 
 Only completed dependencies unblock tickets. Use `{{launcher}} project list`
 to check project status. Review completion criteria before closing projects.
+
+Use `{{launcher}} edit-title ticket ID "New title"` or
+`{{launcher}} edit-title project ID "New title"` to update the JSON title and
+Markdown heading together.

@@ -15,7 +15,7 @@ export function parseProject(document: string, sourcePath: string): Project {
 }
 
 /**
- * Parse a project and retain the raw metadata for lifecycle updates.
+ * Parse a project and retain the raw metadata for updates.
  * @throws If the document lacks valid project metadata.
  */
 export function parseProjectWithMetadata(document: string, sourcePath: string) {
