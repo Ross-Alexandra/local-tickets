@@ -7,7 +7,6 @@ import { buildProjectCatalog, loadProjects, parseProject, ProjectStatus, seriali
 import { buildTicketGraph, loadTickets } from '../tickets/index.ts';
 import { WORKSPACE_MANIFEST } from './config.ts';
 import { shellPath } from './launcher.ts';
-import { renderGeneratedFile } from './templates.ts';
 import {
   FilePolicy, type FileChange, type GeneratedFile, type InitializationOptions, type InitializationPlan,
   type InitialProjectFile, type ManifestFile, type TemplateContext,
@@ -101,7 +100,7 @@ function planGeneratedFile(
   file: GeneratedFile, directory: string, context: TemplateContext, replace: readonly string[],
 ): FileChange | undefined {
   const path = join(directory, file.path);
-  const contents = renderGeneratedFile(file, context);
+  const contents = file.render(context);
   const existing = lstatSync(path, { throwIfNoEntry: false });
   if (!existing) return { path, contents, creationMode: file.executable ? 0o777 : 0o666 };
   if (!existing.isFile()) throw new Error(`Expected a regular file at ${path}.`);

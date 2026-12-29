@@ -3,7 +3,7 @@
   "id": "SETUP-0007",
   "title": "Add shell completion for Local Tickets",
   "project": "setup",
-  "status": "open",
+  "status": "done",
   "priority": 3,
   "blockedBy": [],
   "createdAt": "2026-12-29T00:15:23.646Z"

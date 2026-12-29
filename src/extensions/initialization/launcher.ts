@@ -1,6 +1,5 @@
 import { isAbsolute, normalize, sep, win32 } from 'node:path';
-import { renderTemplate } from './render.ts';
-import { renderGeneratedFile } from './templates.ts';
+import { renderTemplate, Template } from '../templates/index.ts';
 import type { GeneratedFile, TemplateContext } from './types.ts';
 
 /** Relative path from the launcher directory to the project root. */
@@ -10,7 +9,7 @@ export function launcherParent(workspace: string): string {
 
 /** Render the delegation commands without duplicating the launcher template's final newline. */
 export function renderLauncherTarget(embedded?: string): string {
-  const target = embedded === undefined ? renderTemplate('path.sh') : embeddedTarget(embedded);
+  const target = embedded === undefined ? renderTemplate(Template.pathTarget) : embeddedTarget(embedded);
   return target.trimEnd();
 }
 
@@ -21,7 +20,7 @@ export function matchesEmbeddedLauncher(file: GeneratedFile, context: TemplateCo
   const path = /^# Embedded checkout: (.+)$/mu.exec(current.toString('utf8'))?.[1];
   if (path === undefined || !validCheckout(path)) return false;
 
-  const expected = renderGeneratedFile(file, { ...context, embedded: path });
+  const expected = file.render({ ...context, embedded: path });
   return current.equals(Buffer.from(expected));
 }
 
@@ -37,7 +36,7 @@ function embeddedTarget(path: string): string {
 
   const checkout = normalize(path);
   const entry = shellPath(`${checkout.split(sep).join('/')}/dist/cli.js`);
-  return renderTemplate('embedded.sh', { checkout: path, entry });
+  return renderTemplate(Template.embeddedTarget, { checkout: path, entry });
 }
 
 function validCheckout(path: string): boolean {

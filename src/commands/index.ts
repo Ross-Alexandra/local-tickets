@@ -1,4 +1,5 @@
 import { cleanCommand } from './clean/index.ts';
+import { createCompletionCommand } from './completion/index.ts';
 import { editTitleCommand } from './edit-title/index.ts';
 import type { Command } from './command.ts';
 import { createHelpCommand } from './help/index.ts';
@@ -17,6 +18,7 @@ const registry = new Map<string, Command>([
   ['project', projectCommand],
   ['version', versionCommand],
 ]);
+registry.set('completion', createCompletionCommand(registry));
 registry.set('help', createHelpCommand(registry));
 
 /** Top-level commands keyed by their CLI names for dispatch and help. */

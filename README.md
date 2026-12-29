@@ -33,6 +33,39 @@ locations in stack traces, run the CLI with `node --enable-source-maps dist/cli.
 See [Code quality](https://github.com/Ross-Alexandra/local-tickets/blob/main/CODE_QUALITY.md) for exported API documentation and CLI
 conventions.
 
+## Shell completion
+
+Local Tickets supports Bash. Enable completion for the current Bash session
+with the installed executable or the launcher in a built checkout.
+
+```bash
+source <(local-tickets completion bash)
+# Or, from the repository root
+source <(./work/lt completion bash)
+```
+
+Either command enables completion for both `local-tickets` and `./work/lt`.
+Try typing `./work/lt ti` and pressing Tab to complete `ticket`. Press Tab
+twice after `./work/lt ticket ` to list subcommands, or press Tab after
+`./work/lt ticket list --rea` to complete `--ready`. Completion covers
+command names and flags. Supply IDs and option values yourself.
+
+To keep completion enabled across sessions, save the script once. For an
+embedded installation, use `./work/lt` in place of `local-tickets` below.
+
+```bash
+local-tickets completion bash > ~/.local-tickets-completion.bash
+```
+
+Add this line to `~/.bashrc` and run it in your current shell.
+
+```bash
+source ~/.local-tickets-completion.bash
+```
+
+After upgrading, regenerate the saved script and source it again to pick up
+new commands and options.
+
 ## Initialize a repository
 
 With `local-tickets` on PATH, run these commands in a fresh Git worktree.
@@ -456,7 +489,7 @@ and write a diagnostic to stderr.
 
 From a checkout with development dependencies installed, run `npm pack`.
 The prepack step builds a fresh `dist/` with JavaScript, source maps and
-initialization templates. Install the resulting archive with npm as shown
+initialization and completion templates. Install the archive with npm as shown
 above. The installed CLI needs only Node.js. The generated launcher uses a
 POSIX shell. The package declares `SUL-1.0` and includes the canonical
 [license](LICENSE.md).
@@ -477,7 +510,7 @@ or update and rebuild the embedded checkout. Check `./work/lt version` and
 | Command | Purpose |
 | --- | --- |
 | `npm run typecheck` | Type-check source and tests without emitting JavaScript. |
-| `npm run build` | Emit the CLI, initialization templates, and source maps into `dist/`. |
+| `npm run build` | Emit the CLI, initialization and completion templates, and source maps into `dist/`. |
 | `npm run lint` | Lint source, tests, configuration, and scripts. |
 | `npm run lint:fix` | Apply available ESLint fixes. |
 | `npm test` | Run Jest, including a smoke test of the compiled CLI. |
@@ -486,6 +519,6 @@ or update and rebuild the embedded checkout. Check `./work/lt version` and
 | `npm run test:package` | Build, inspect and install a temporary tarball offline, then exercise the installed CLI. |
 | `npm run ci` | Type-check, lint, run all tests including package verification, and validate the repository backlog. |
 
-Verification requires Git, tar and a POSIX shell. See the [RFC acceptance checklist](https://github.com/Ross-Alexandra/local-tickets/blob/main/ACCEPTANCE.md).
+Verification requires Git, tar, a POSIX shell and Bash for completion tests. See the [RFC acceptance checklist](https://github.com/Ross-Alexandra/local-tickets/blob/main/ACCEPTANCE.md).
 The test scripts configure Node's VM modules for Jest automatically. Tests
 can run before the build.

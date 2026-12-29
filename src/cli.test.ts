@@ -32,6 +32,22 @@ afterAll(() => {
   if (directory) rmSync(directory, { recursive: true, force: true });
 });
 
+test('completion prints a standalone Bash script outside a workspace', () => {
+  expect(runCli(['help', 'completion'], directory).stdout).toContain('Usage: local-tickets completion bash');
+  const result = runCli(['completion', 'bash'], directory);
+  expect(result).toMatchObject({ status: 0, stderr: '' });
+  const output = execFileSync('bash', ['--noprofile', '--norc', '-c', result.stdout + 'complete -p ./work/lt'], {
+    encoding: 'utf8',
+  });
+  expect(output).toBe('complete -F _local_tickets_complete ./work/lt\n');
+});
+
+test.each([[], ['fish'], ['bash', 'extra']])('completion rejects invalid shell arguments %#', (...args) => {
+  expect(runCli(['completion', ...args], directory)).toMatchObject({
+    status: 1, stdout: '', stderr: expect.stringContaining('Usage: local-tickets completion bash'),
+  });
+});
+
 test('the emitted CLI prints help and version', () => {
   const help = spawnSync(execPath, [entry], { encoding: 'utf8' });
   expect(help).toMatchObject({ status: 0, stderr: '', stdout: expect.stringContaining('Usage:') });

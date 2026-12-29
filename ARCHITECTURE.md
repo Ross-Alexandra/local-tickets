@@ -78,6 +78,10 @@ test files themselves.
   `project` groups each register and dispatch their own subcommands. Group
   help lists those entries. Subcommand help shows the full invocation, such
   as `local-tickets ticket next`.
+- `completion bash` walks the same registry at command execution time.
+  It combines subcommand names, command options and global flags into a
+  standalone Bash script. Tab completion runs entirely in the shell without
+  loading a workspace or starting Node.js.
 - A command's `index.ts` binds its argument definition to its handler. Its
   `arguments.ts` defines command-specific options and parses and validates
   positionals. Command-private helpers can live alongside those files.
@@ -95,13 +99,20 @@ test files themselves.
   retention after terminal transitions. The retention coordinator uses the
   same catalog and graph for pending retention, cleanup previews, and validated
   archive and deletion operations.
+- [The template manifest](src/extensions/templates/config.ts) registers
+  source paths and required placeholders for initialization and completion.
+  Add each source under `src/extensions/templates/templates/<feature>/`
+  with a `.template` suffix. Call `renderTemplate` with the registered entry
+  and its named values. Static templates take no values. Substitution runs
+  once, so callers own any shell quoting and indentation of inserted text.
+  The build copies this directory into the package. Rendering returns text
+  and leaves the destination to the caller.
 - [The initialization manifest](src/extensions/initialization/config.ts)
   lists the directories and files that `init` manages. The planner checks
   each file's policy before applying any changes. To add a workspace guide,
-  declare its destination `path`, `FilePolicy.replaceWithApproval`, source
-  `template`, and a `values` function mapping the template context to its
-  placeholders. Put the source in `templates/<template>.template` in the
-  initialization extension. The CLI derives `--replace` help and validation
+  declare its destination `path`, `FilePolicy.replaceWithApproval` and a
+  `render` function that supplies the workspace values to `renderTemplate`.
+  The CLI derives `--replace` help and validation
   from the destination paths.
 
 ## Extension layout

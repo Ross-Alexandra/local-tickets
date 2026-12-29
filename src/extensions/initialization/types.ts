@@ -52,8 +52,7 @@ export interface TemplateContext {
 export interface GeneratedFile {
   policy: typeof FilePolicy.replaceWithApproval;
   path: string;
-  template: string;
-  values: (context: TemplateContext) => Record<string, string>;
+  render: (context: TemplateContext) => string;
   executable?: boolean;
   isCompatible?: (file: GeneratedFile, context: TemplateContext, current: Buffer) => boolean;
 }
