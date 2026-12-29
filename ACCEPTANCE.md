@@ -33,8 +33,8 @@ launcher after building the package.
 | 20. CI and emitted executable | [CI](.github/workflows/ci.yml) runs strict TypeScript, ESLint, rule tests, Jest, the prepack build, offline installation and backlog validation on Node 22, 24 and 26. |
 | 21. License | [Package verification](scripts/test-package.mjs) checks the installed metadata for `SUL-1.0` and compares the packed license byte for byte with [LICENSE.md](LICENSE.md). |
 
-The first release ships as an npm archive. Follow-up work covers
-[native executables](work/tickets/SETUP-0006.md) and
-[shell completion](work/tickets/SETUP-0007.md). We cancelled the
-[additional package manager review](work/tickets/SETUP-0008.md) because
+The first release ships as an npm archive.
+[Shell completion](work/tickets/SETUP-0007.md) remains planned.
+We cancelled the reviews of [native executables](work/tickets/SETUP-0006.md)
+and [additional package managers](work/tickets/SETUP-0008.md) because
 npm and embedded checkouts cover current installation needs.
