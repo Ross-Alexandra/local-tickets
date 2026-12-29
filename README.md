@@ -1,14 +1,18 @@
 # Local Tickets
 
 Local Tickets is a repository-local CLI for tracking work in Markdown files.
+It is **source-available** under the [Sustainable Use License 1.0](LICENSE.md).
+
 See [the RFC](https://github.com/Ross-Alexandra/local-tickets/blob/main/rfc.md) for the design, [the CLI architecture](https://github.com/Ross-Alexandra/local-tickets/blob/main/ARCHITECTURE.md)
 for source layout and command registration, and [the backlog](https://github.com/Ross-Alexandra/local-tickets/blob/main/work/README.md)
 for implementation work.
 
 ## Install a release archive
 
-Use Node.js 22 or a newer supported LTS release. From the directory containing
-the archive, install the executable on PATH and check its version.
+Use Node.js 22 or a newer supported LTS release. Download
+[`local-tickets-0.1.0.tgz`](https://github.com/Ross-Alexandra/local-tickets/releases/download/v0.1.0/local-tickets-0.1.0.tgz)
+from the GitHub release. From the download directory, install the executable
+on PATH and check its version.
 
 ```sh
 npm install --global ./local-tickets-0.1.0.tgz
