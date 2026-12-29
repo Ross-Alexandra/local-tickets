@@ -4,7 +4,7 @@
   "groupTicketsByProject": true,
   "retention": {
     "tickets": {
-      "strategy": "preserve"
+      "strategy": "archive"
     },
     "projects": {
       "strategy": "preserve"
