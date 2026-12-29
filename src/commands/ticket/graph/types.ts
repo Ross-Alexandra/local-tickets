@@ -3,6 +3,8 @@ import type { ticketSummary } from '../output.ts';
 
 /** Formats supported by ticket graph. */
 export const GraphFormat = {
+  terminal: 'terminal',
+  ascii: 'ascii',
   mermaid: 'mermaid',
   json: 'json',
 } as const;
@@ -17,8 +19,11 @@ export function isGraphFormat(value: unknown): value is GraphFormat {
   return typeof value === 'string' && formats.includes(value);
 }
 
-/** Ordered ticket summaries and blocker-to-dependent edges for both renderers. */
+/** Ticket summary shared by graph renderers. */
+export type GraphNode = ReturnType<typeof ticketSummary>;
+
+/** Ordered ticket summaries and blocker-to-dependent edges for graph output. */
 export interface GraphOutput {
-  nodes: ReturnType<typeof ticketSummary>[];
+  nodes: GraphNode[];
   edges: Edge[];
 }

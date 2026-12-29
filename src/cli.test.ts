@@ -277,7 +277,7 @@ describe('read-only workspace commands', () => {
     expect(runCli(['ticket', 'graph', '--help'], directory)).toEqual({
       status: 0,
       stderr: '',
-      stdout: expect.stringContaining('--format FORMAT  Output as mermaid or json (default: mermaid)'),
+      stdout: expect.stringContaining('--format FORMAT  Output as terminal, ascii, mermaid, json (default: terminal on TTY, mermaid otherwise)'),
     });
   });
 
@@ -285,10 +285,44 @@ describe('read-only workspace commands', () => {
     const empty = join(directory, 'empty-graph');
     makeWorkspace(empty);
     writeProject(empty, 'core');
+    expect(runCli(['ticket', 'graph', '--format', 'terminal'], empty)).toEqual({
+      status: 0, stderr: '', stdout: 'No tickets.\n',
+    });
     expect(runCli(['ticket', 'graph'], empty)).toEqual({ status: 0, stderr: '', stdout: 'flowchart LR\n' });
     expect(runCli(['ticket', 'graph', '--format', 'json'], empty)).toEqual({
       status: 0, stderr: '', stdout: '{"nodes":[],"edges":[]}\n',
     });
+  });
+
+  test('defaults to a tree only on a terminal and honors explicit formats', () => {
+    const workspace = join(directory, 'terminal-graph');
+    makeWorkspace(workspace);
+    writeProject(workspace, 'core');
+    writeTicket(workspace, 'core', 'A', { title: 'Set up' });
+    writeTicket(workspace, 'core', 'B', { title: 'Build', blockedBy: ['A'] });
+
+    // Child process output is piped for capture. Simulate a terminal before loading the CLI.
+    const tty = 'data:text/javascript,process.stdout.isTTY=true';
+    const interactive = (args: string[]) => execFileSync(execPath, ['--import', tty, entry, 'ticket', 'graph', ...args], {
+      cwd: workspace, encoding: 'utf8',
+    });
+
+    const tree = interactive([]);
+    expect(tree).toBe([
+      '2 tickets | 1 dependency | 1 project',
+      '',
+      '◆ A  Set up',
+      '└── ○ B  Build',
+      '',
+      '◆ ready  ○ blocked  ● doing  ✓ done  × cancelled  ↪ already shown',
+      '',
+    ].join('\n'));
+    expect(runCli(['ticket', 'graph', '--format', 'terminal'], workspace)).toEqual({
+      status: 0, stderr: '', stdout: tree,
+    });
+    expect(runCli(['ticket', 'graph'], workspace).stdout).toBe(interactive(['--format', 'mermaid']));
+    expect(interactive(['--format', 'ascii'])).toContain('[R] A  Set up\n\\-- [B] B  Build\n');
+    expect(interactive(['--format', 'json'])).toBe(runCli(['ticket', 'graph', '--format', 'json'], workspace).stdout);
   });
 
   test('renders all states, literal titles, isolated tickets and sorted cross-project edges', () => {
@@ -345,7 +379,7 @@ describe('read-only workspace commands', () => {
   });
 
   test.each([
-    { args: ['ticket', 'graph', '--format', 'dot'], message: '--format must be mermaid or json' },
+    { args: ['ticket', 'graph', '--format', 'dot'], message: '--format must be one of terminal, ascii, mermaid, json' },
     { args: ['ticket', 'graph', '--format'], message: '--format' },
     { args: ['ticket', 'graph', 'extra'], message: 'takes no positional arguments' },
     { args: ['ticket', 'list', '--status', 'bogus'], message: '--status must be' },

@@ -156,14 +156,39 @@ dependencies are all done qualify for `ticket next`.
 
 ```sh
 node dist/cli.js ticket graph
+node dist/cli.js ticket graph --format terminal
+node dist/cli.js ticket graph --format ascii
 node dist/cli.js ticket graph --format mermaid
 node dist/cli.js ticket graph --format json
 ```
 
 `ticket graph` includes every ticket in the validated workspace, including
-terminal tickets and tickets with no dependencies. Each arrow points from a
-blocker to its dependent. For example, if `LAB-0002` lists `CORE-0001` in
-`blockedBy`, the default Mermaid output looks like this.
+terminal tickets and tickets with no dependencies. In a terminal, the
+command draws a tree from blockers to dependents.
+
+```text
+3 tickets | 2 dependencies | 2 projects
+
+◆ CORE-0001  Define persistence format
+└── ○ LAB-0002  Prototype autosave
+● CORE-0002  Build storage adapter
+└── ↪ LAB-0002  Prototype autosave
+
+◆ ready  ○ blocked  ● doing  ✓ done  × cancelled  ↪ already shown
+```
+
+Roots and siblings appear in ticket ID order. Each ticket expands on its
+first visit. If several tickets block the same dependent, subsequent visits
+show a reference (`↪`) so you can see every dependency without repeating
+whole branches. The summary counts each ticket once.
+
+Piping or redirecting stdout defaults to Mermaid. Specify `--format terminal`
+to save the Unicode tree or `--format ascii` for plain connectors and
+markers. Both preserve Unicode titles. Explicit formats always override
+the default.
+
+In Mermaid, each arrow points from a blocker to its dependent. For example,
+the first dependency above looks like this.
 
 ```mermaid
 flowchart LR

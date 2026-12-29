@@ -24,6 +24,7 @@ function dispatch(
 }
 
 process.exitCode = dispatch(process.argv.slice(2), {
+  stdoutIsTTY: process.stdout.isTTY === true,
   stdout: text => { process.stdout.write(text); },
   stderr: text => { process.stderr.write(text); },
 });

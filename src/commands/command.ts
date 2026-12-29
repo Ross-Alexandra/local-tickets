@@ -4,6 +4,7 @@ import type { CommandOptionArguments, CommandOptions } from './options.ts';
 
 /** Writers supplied by the CLI or a test for the two output streams. */
 export interface CommandIO {
+  readonly stdoutIsTTY: boolean;
   stdout(text: string): void;
   stderr(text: string): void;
 }

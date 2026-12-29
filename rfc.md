@@ -480,7 +480,13 @@ Machine-readable output is important for agents and future integrations.
 
 ## 13. Graph output
 
-`ticket graph` should initially emit Mermaid:
+`ticket graph` draws a Unicode dependency tree when stdout is a terminal.
+Roots and siblings appear in ID order. The first occurrence of each ticket
+expands its dependents. Later occurrences reference the same ticket.
+The ASCII format substitutes plain connectors and state markers.
+
+Redirected or piped output defaults to Mermaid. An explicit format takes
+precedence in either environment.
 
 ```mermaid
 flowchart LR
@@ -499,6 +505,8 @@ Recommended formats:
 
 ```sh
 ./work/lt ticket graph
+./work/lt ticket graph --format terminal
+./work/lt ticket graph --format ascii
 ./work/lt ticket graph --format mermaid
 ./work/lt ticket graph --format json
 ```
@@ -777,7 +785,7 @@ Responsibilities should remain separated:
 
 ### Phase 3: Visualization and ergonomics
 
-- Mermaid and JSON output through `ticket graph`.
+- Terminal, ASCII, Mermaid and JSON output through `ticket graph`.
 - Generated `work/README.md`.
 - Generated `work/AGENTS.md`.
 - Embedded-checkout launcher generation.
@@ -815,7 +823,7 @@ The first useful release is complete when:
   retry-safe mutation.
 - Closed projects disappear from default views while preserved or archived
   project history remains queryable.
-- `ticket graph` generates Mermaid and JSON dependency graphs.
+- `ticket graph` draws dependency trees and generates Mermaid and JSON graphs.
 - Group help lists subcommands, and subcommand help shows the full invocation.
 - The CLI works when its implementation is inside a nested Git repository.
 - The stable command is `./work/lt`, regardless of the underlying installation
