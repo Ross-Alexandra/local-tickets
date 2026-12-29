@@ -19,7 +19,7 @@ export function loadWorkspace(root?: string): Workspace {
 /** Load a validated catalog and graph from resolved workspace paths. */
 export function loadWorkspaceFromContext(context: ProjectContext): Workspace {
   const catalog = loadProjectCatalog(context);
-  const graph = buildTicketGraph(loadTickets(context), catalog);
+  const graph = buildTicketGraph(loadTickets(context, catalog), catalog);
 
   return { catalog, graph };
 }

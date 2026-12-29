@@ -40,12 +40,23 @@ describe('project discovery', () => {
       root,
       directory: join(root, 'tracking'),
       ticketsDirectory: join(root, 'tracking', 'tickets'),
+      groupTicketsByProject: true,
       projectsDirectory: join(root, 'tracking', 'projects'),
       retention: { tickets: { strategy: 'preserve' }, projects: { strategy: 'preserve' } },
     };
 
     expect(loadProjectContext({ cwd: root })).toEqual(expected);
     expect(loadProjectContext({ cwd })).toEqual(expected);
+  });
+
+  it.each([true, false])('resolves groupTicketsByProject set to %s', groupTicketsByProject => {
+    configure({ groupTicketsByProject });
+    expect(loadProjectContext({ root }).groupTicketsByProject).toBe(groupTicketsByProject);
+  });
+
+  it.each([null, 0, 'false'])('rejects non-boolean groupTicketsByProject value %j', groupTicketsByProject => {
+    configure({ groupTicketsByProject });
+    expect(() => loadProjectContext({ root })).toThrow('groupTicketsByProject must be a boolean');
   });
 
   it('finds parent configuration across Git boundaries and honors an explicit parent root', () => {
@@ -78,6 +89,7 @@ describe('project discovery', () => {
     mkdirSync(cwd, { recursive: true });
     git(embedded, 'init');
 
+    expect(loadProjectContext({ cwd: root }).groupTicketsByProject).toBe(true);
     expect(loadProjectContext({ cwd: root }).directory).toBe(join(root, 'work'));
     expect(loadProjectContext({ cwd }).directory).toBe(join(embedded, 'work'));
   });

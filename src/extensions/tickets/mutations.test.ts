@@ -55,6 +55,49 @@ describe('ticket mutations', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  it('only creates the project folder after validation and preserves nested custom filenames', () => {
+    context.groupTicketsByProject = true;
+    expect(() => createTicket(context, { ...contents, blockedBy: ['missing'] })).toThrow();
+    expect(readdirSync(context.ticketsDirectory)).toEqual([]);
+
+    const { ticket } = createTicket(context, contents);
+    const path = join(context.ticketsDirectory, 'core', 'custom.md');
+    renameSync(ticket.sourcePath, path);
+    writeProject('lab', { prefix: 'LAB' });
+    context.groupTicketsByProject = false;
+    expect(updateTicket(context, ticket.id, { priority: 3 }).ticket.sourcePath).toBe(path);
+    const before = readFileSync(path);
+    expect(() => updateTicket(context, ticket.id, { project: 'lab' })).toThrow('directory requires project "core"');
+    expect(readFileSync(path)).toEqual(before);
+  });
+
+  it.each(['../outside', 'nested/path', 'nested\\path', 'NUL', 'core.', '..', 'C:drive', 'é'.repeat(128)])(
+    'keeps legacy project ID %j usable only for flat writes', id => {
+      const path = join(context.projectsDirectory, 'core.md');
+      const metadata = { id, title: 'Legacy', identifiers: {}, status: 'active', createdAt: contents.createdAt };
+      writeFileSync(path, `<!-- local-tickets-project\n${JSON.stringify(metadata)}\n-->`);
+      context.groupTicketsByProject = false;
+      expect(createTicket(context, contents).ticket.project).toBe(id);
+      context.groupTicketsByProject = true;
+      expect(() => createTicket(context, contents)).toThrow('cannot be used as a ticket directory name');
+      expect(readdirSync(context.ticketsDirectory)).toEqual(['LT-0001.md']);
+    },
+  );
+
+  it('rejects linked project directories and occupied project paths', () => {
+    context.groupTicketsByProject = true;
+    const path = join(context.ticketsDirectory, 'core');
+    const outside = join(root, 'outside');
+    mkdirSync(outside);
+    symlinkSync(outside, path, 'junction');
+    expect(() => createTicket(context, contents)).toThrow('symlink');
+    expect(readdirSync(outside)).toEqual([]);
+    rmSync(path);
+    writeFileSync(path, 'keep');
+    expect(() => createTicket(context, contents)).toThrow('Expected a ticket directory');
+    expect(readFileSync(path, 'utf8')).toBe('keep');
+  });
+
   it('uses the sequential defaults and writes canonical metadata followed by the exact body', () => {
     const title = 'Title with --> text';
     const { ticket, graph } = createTicket(context, { ...contents, title });
@@ -112,7 +155,7 @@ describe('ticket mutations', () => {
     randomIndex.mockReturnValue(0);
 
     expect(() => createTicket(context, contents)).toThrow('Could not allocate a unique ticket ID');
-    expect(readdirSync(context.ticketsDirectory)).toEqual(['LT-0.md']);
+    expect(readdirSync(join(context.ticketsDirectory, 'core'))).toEqual(['LT-0.md']);
   });
 
   it('ignores an incomplete staging file left by an interrupted write', () => {
@@ -123,7 +166,8 @@ describe('ticket mutations', () => {
     expect([...result.graph.byId.keys()]).toEqual(['LT-0001']);
   });
 
-  it('keeps existing IDs and dependencies stable after settings change or a ticket moves', () => {
+  it('keeps IDs and dependencies stable after settings change or a flat ticket changes owner', () => {
+    context.groupTicketsByProject = false;
     const first = createTicket(context, contents).ticket;
     const second = createTicket(context, { ...contents, blockedBy: [first.id] }).ticket;
     writeProject('core', { prefix: 'NEW', padding: 2 }, true);
@@ -214,11 +258,13 @@ describe('ticket mutations', () => {
 
     expect(() => updateTicket(context, ticket.id, { priority: 2 })).toThrow(`simulated ${operation} failure`);
     expect(readFileSync(ticket.sourcePath)).toEqual(before);
-    expect(readdirSync(context.ticketsDirectory)).toEqual(['LT-0001.md']);
+    expect(readdirSync(join(context.ticketsDirectory, 'core'))).toEqual(['LT-0001.md']);
   });
 
-  it('does not overwrite a competing destination created during staging', () => {
-    const destination = join(context.ticketsDirectory, 'LT-0001.md');
+  it.each([true, false])('does not overwrite a competing destination with grouping %s', grouped => {
+    context.groupTicketsByProject = grouped;
+    const parent = grouped ? join(context.ticketsDirectory, 'core') : context.ticketsDirectory;
+    const destination = join(parent, 'LT-0001.md');
     const competingDocument = serializeTicket({ ...contents, id: 'LT-0001', title: 'Other work', project: 'core' });
     writeStagedFile.mockImplementationOnce((fd, data, options) => {
       writeFileSync(fd, data, options);
@@ -227,7 +273,7 @@ describe('ticket mutations', () => {
 
     expect(() => createTicket(context, contents)).toThrow('Could not write ticket');
     expect(readFileSync(destination, 'utf8')).toBe(competingDocument);
-    expect(readdirSync(context.ticketsDirectory)).toEqual(['LT-0001.md']);
+    expect(readdirSync(parent)).toEqual(['LT-0001.md']);
   });
 
   function writeProject(id: string, identifiers: Record<string, unknown>, isDefault = false): void {

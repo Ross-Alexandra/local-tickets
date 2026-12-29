@@ -26,6 +26,7 @@ it.each(['first rewrite', 'second rewrite', 'final unlink'])('retries safely aft
       schemaVersion: 1, directory: 'work', retention: { tickets: { strategy: 'delete' } },
     }));
     for (const id of ['core', 'lab']) {
+      mkdirSync(join(tickets, id));
       const metadata = { id, title: id, status: 'active', identifiers: { prefix: id.toUpperCase() }, createdAt };
       writeFileSync(join(projects, id + '.md'), `<!-- local-tickets-project\n${JSON.stringify(metadata)}\n-->\n`);
     }
@@ -35,9 +36,9 @@ it.each(['first rewrite', 'second rewrite', 'final unlink'])('retries safely aft
         id, title: id, project: id === 'A' ? 'core' : 'lab', status: id === 'A' ? 'done' : 'open',
         priority: 1, blockedBy: id === 'A' ? [] : ['A'], createdAt, extra: 'keep',
       };
-      writeFileSync(join(tickets, id + '.md'), `<!-- local-tickets\n${JSON.stringify(metadata)}\n-->${body}`);
+      writeFileSync(join(tickets, metadata.project, id + '.md'), `<!-- local-tickets\n${JSON.stringify(metadata)}\n-->${body}`);
     }
-    const dependent = join(tickets, 'B.md');
+    const dependent = join(tickets, 'lab', 'B.md');
     chmodSync(dependent, 0o640);
     const originalMode = statSync(dependent).mode;
     if (failure === 'second rewrite') rename.mockImplementationOnce(renameSync);

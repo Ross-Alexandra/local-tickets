@@ -68,8 +68,10 @@ project/
     │   ├── core.md
     │   └── experiments.md
     ├── tickets/
-    │   ├── CORE-0001.md
-    │   └── EXP-7K2M9P.md
+    │   ├── core/
+    │   │   └── CORE-0001.md
+    │   └── experiments/
+    │       └── EXP-7K2M9P.md
     └── archive/
         ├── projects/
         └── tickets/
@@ -103,6 +105,7 @@ The root configuration is JSON:
 {
   "schemaVersion": 1,
   "directory": "work",
+  "groupTicketsByProject": true,
   "retention": {
     "tickets": {
       "strategy": "preserve"
@@ -117,6 +120,11 @@ The root configuration is JSON:
 Project definitions and project-specific settings live in Markdown documents,
 not in the root configuration. The root file configures only the workspace and
 cross-entity behavior such as retention.
+
+The optional boolean `groupTicketsByProject` defaults to `true`. New tickets
+go in `tickets/<project-id>/` unless the setting is `false`, which places them
+directly in `tickets/`. Both layouts remain readable. Changing the setting
+leaves existing files in place. Ticket archives stay flat.
 
 Omitted ticket or project retention policies default to `preserve`.
 Strategy-specific fields which do not apply to the selected policy are rejected

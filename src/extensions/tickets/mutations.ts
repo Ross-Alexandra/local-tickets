@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { basename, dirname } from 'node:path';
 import type { ProjectContext } from '../config/index.ts';
 import {
   commitDocument, DocumentPathError, DocumentWriteError, markdownFilename, readDocumentForUpdate, replaceDocumentTitleHeading,
@@ -9,6 +9,7 @@ import { TICKET_TRANSITION_SOURCES } from './config.ts';
 import { buildTicketGraph } from './graph.ts';
 import { allocateTicketId } from './identifiers.ts';
 import { parseTicket, parseTicketWithMetadata } from './parser.ts';
+import { ensureProjectTicketDirectory, newTicketPath, requireMatchingProject } from './paths.ts';
 import { serializeTicket } from './serializer.ts';
 import { loadTickets, requireTicketRetentionCompatibility } from './store.ts';
 import { TicketStatus, type NewTicket, type Ticket, type TicketChanges, type TicketGraph, type TicketMutation } from './types.ts';
@@ -20,19 +21,23 @@ import { TicketStatus, type NewTicket, type Ticket, type TicketChanges, type Tic
 export function createTicket(context: ProjectContext, contents: NewTicket): TicketMutation {
   const catalog = loadProjectCatalog(context);
   const project = resolveTicketCreationProject(catalog, contents.project);
-  const tickets = loadTickets(context);
+  const tickets = loadTickets(context, catalog);
   requireTicketRetentionCompatibility(context.retention);
   const id = allocateTicketId(buildTicketGraph(tickets, catalog), project, contents.id);
   const filename = markdownFilename(id);
   if (filename === undefined) throw new Error(`Ticket ID ${JSON.stringify(id)} cannot be used as a ticket filename.`);
 
-  const sourcePath = join(context.ticketsDirectory, filename);
-  const destination = withTicketFileContext(() => resolveDocumentDestination(context.directory, sourcePath));
+  const sourcePath = newTicketPath(context, project.id, filename);
   const document = serializeTicket({ ...contents, id, project: project.id });
   const ticket = parseTicket(document, sourcePath);
   const graph = buildTicketGraph([...tickets, ticket], catalog);
 
-  withTicketFileContext(() => commitDocument(destination, document));
+  withTicketFileContext(() => {
+    if (context.groupTicketsByProject) ensureProjectTicketDirectory(context.ticketsDirectory, dirname(sourcePath));
+
+    const destination = resolveDocumentDestination(context.directory, sourcePath);
+    commitDocument(destination, document);
+  });
 
   return { ticket, graph };
 }
@@ -126,13 +131,16 @@ function writeTicketUpdate(
   getChanges: (current: Ticket, currentGraph: TicketGraph) => TicketChanges,
 ): TicketMutation {
   const catalog = loadProjectCatalog(context);
-  const tickets = loadTickets(context);
+  const tickets = loadTickets(context, catalog);
   const currentGraph = buildTicketGraph(tickets, catalog);
   const existing = currentGraph.byId.get(id);
   if (existing === undefined) throw new Error(`Unknown ticket ${JSON.stringify(id)}.`);
 
   const { ticket, destination, document, replacementMode } =
     prepareTicketUpdate(context.directory, existing, current => getChanges(current, currentGraph));
+
+  const parent = dirname(existing.sourcePath);
+  if (!existing.archived && parent !== context.ticketsDirectory) requireMatchingProject(ticket, basename(parent));
 
   const graph = buildTicketGraph(tickets.map(candidate => candidate.id === id ? ticket : candidate), catalog);
 

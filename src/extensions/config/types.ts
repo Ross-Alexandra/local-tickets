@@ -25,6 +25,7 @@ export interface ProjectContext {
   root: string;
   directory: string;
   ticketsDirectory: string;
+  groupTicketsByProject: boolean;
   projectsDirectory: string;
   retention: {
     tickets: RetentionPolicy;

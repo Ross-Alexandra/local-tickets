@@ -8,7 +8,7 @@ import {
   buildProjectCatalog, parseProject, parseProjectWithMetadata, serializeNewProject, serializeProject, serializeProjectTransition,
   type NewProject, type ProjectMutation, type ProjectTransition, type StoredProject,
 } from '../projects/index.ts';
-import { buildTicketGraph } from '../tickets/index.ts';
+import { buildTicketGraph, loadTickets } from '../tickets/index.ts';
 import { loadWorkspaceFromContext } from './store.ts';
 
 /**
@@ -27,7 +27,9 @@ export function createProject(context: ProjectContext, contents: NewProject): Pr
   const document = serializeNewProject(contents);
   const project = { ...parseProject(document, sourcePath), archived: false };
   const catalog = buildProjectCatalog([...workspace.catalog.byId.values(), project]);
-  buildTicketGraph([...workspace.graph.byId.values()], catalog);
+
+  // A new project can make an existing ticket directory visible for the first time.
+  buildTicketGraph(loadTickets(context, catalog), catalog);
 
   withProjectFileContext(() => commitDocument(destination, document));
 

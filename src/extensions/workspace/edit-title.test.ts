@@ -20,7 +20,7 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'local-tickets-edit-'));
   mkdirSync(join(root, 'work', 'projects'), { recursive: true });
   mkdirSync(join(root, 'work', 'tickets'));
-  writeFileSync(join(root, '.local-tickets'), '{"schemaVersion":1,"directory":"work"}');
+  writeFileSync(join(root, '.local-tickets'), '{"schemaVersion":1,"directory":"work","groupTicketsByProject":false}');
   context = loadProjectContext({ root });
   const createdAt = '2026-12-20T20:00:00Z';
   createProject(context, { id: 'core', createdAt });

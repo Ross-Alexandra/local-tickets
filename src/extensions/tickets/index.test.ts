@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { loadProjectContext } from '../config/index.ts';
+import { buildProjectCatalog, loadProjectCatalog } from '../projects/index.ts';
 import { loadTickets, parseTicket } from './index.ts';
 
 const sourcePath = 'work/tickets/CORE-0002.md';
@@ -114,7 +115,7 @@ describe('loadTickets', () => {
     const document = ticketDocument(JSON.stringify(metadata));
     for (const filename of filenames) writeFileSync(join(directory, filename), document);
 
-    const firstLoad = loadTickets(context);
+    const firstLoad = loadTickets(context, buildProjectCatalog([]));
     expect(firstLoad.map(ticket => ticket.sourcePath)).toEqual(
       ['A.md', 'a-1.md', 'z.md'].map(filename => join(directory, filename)),
     );
@@ -123,7 +124,43 @@ describe('loadTickets', () => {
     for (const filename of filenames) rmSync(join(directory, filename));
     for (const filename of filenames.reverse()) writeFileSync(join(directory, filename), document);
 
-    expect(loadTickets(context)).toEqual(firstLoad);
+    expect(loadTickets(context, buildProjectCatalog([]))).toEqual(firstLoad);
+  });
+
+  it('reads flat, project and archived tickets in order even when grouping is disabled', () => {
+    writeFileSync(join(root, '.local-tickets'), JSON.stringify({
+      schemaVersion: 1, directory: 'tracking', groupTicketsByProject: false,
+      retention: { tickets: { strategy: 'archive' }, projects: { strategy: 'archive' } },
+    }));
+    const context = loadProjectContext({ root });
+    const archive = join(context.directory, 'archive', 'tickets');
+    const projectArchive = join(context.directory, 'archive', 'projects');
+    mkdirSync(archive, { recursive: true });
+    mkdirSync(context.projectsDirectory);
+    mkdirSync(projectArchive);
+    for (const id of ['lab', 'core']) {
+      const project = {
+        id, title: id, identifiers: { prefix: id }, status: 'closed', createdAt: metadata.createdAt, closedAt: metadata.createdAt,
+      };
+      const folder = id === 'core' ? projectArchive : context.projectsDirectory;
+      writeFileSync(join(folder, id + '.md'), `<!-- local-tickets-project\n${JSON.stringify(project)}\n-->`);
+      mkdirSync(join(directory, id));
+    }
+    const catalog = loadProjectCatalog(context);
+    const paths = [join(directory, 'z.md'), join(directory, 'core', 'b.md'), join(directory, 'lab', 'a.md'), join(archive, 'a.md')];
+    for (const path of paths) {
+      const project = path === paths[2] ? 'lab' : 'core';
+      writeFileSync(path, ticketDocument(JSON.stringify({ ...metadata, project, status: 'done' })));
+    }
+    const deeper = join(directory, 'lab', 'deeper');
+    mkdirSync(deeper);
+    writeFileSync(join(deeper, 'ignored.md'), 'Ignored');
+    const tickets = loadTickets(context, catalog);
+    expect(tickets.map(ticket => ticket.sourcePath)).toEqual(paths);
+    expect(tickets.filter(ticket => ticket.archived)).toEqual([tickets[3]]);
+
+    rmSync(directory, { recursive: true });
+    expect(loadTickets(context, catalog, { allowMissing: true })).toEqual([tickets[3]]);
   });
 
   it('reports the first malformed candidate in filename order', () => {
@@ -131,7 +168,7 @@ describe('loadTickets', () => {
     writeFileSync(join(directory, 'z.md'), 'Later failure');
     writeFileSync(malformedPath, 'First failure');
 
-    expect(() => loadTickets(loadProjectContext({ root }))).toThrow(
+    expect(() => loadTickets(loadProjectContext({ root }), buildProjectCatalog([]))).toThrow(
       `${JSON.stringify(malformedPath)}. Expected a leading local-tickets metadata comment.`,
     );
   });

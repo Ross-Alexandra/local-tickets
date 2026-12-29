@@ -3,7 +3,7 @@
   "id": "PROJECT-0006",
   "title": "Group ticket files by project in optional subdirectories",
   "project": "projects",
-  "status": "open",
+  "status": "done",
   "priority": 2,
   "blockedBy": [],
   "createdAt": "2026-12-29T22:45:42.928Z"
@@ -16,14 +16,15 @@ Let a workspace keep each project's tickets together in the file browser.
 Add an optional top-level boolean `groupTicketsByProject` to `.local-tickets`.
 The name describes what gets grouped and leaves the project hierarchy unchanged.
 
-With `"groupTicketsByProject": true`, creating `CORE-0001` for project `core`
+With grouping enabled (the default), creating `CORE-0001` for project `core`
 writes `work/tickets/core/CORE-0001.md`. Use the resolved project ID even
 when the caller omits `--project` or supplies an unrelated `--id`. Keep the
 project document at `work/projects/core.md`.
 
-When omitted or false, keep writing `work/tickets/CORE-0001.md`. Changing
-the setting affects new tickets only. Read both layouts so users can move
-files gradually or switch back without losing history. Keep archives flat.
+With `"groupTicketsByProject": false`, write `work/tickets/CORE-0001.md`.
+Changing the setting affects new tickets only. Read both layouts so users
+can move files gradually or switch back without losing history. Keep
+archives flat.
 
 ## Implementation plan
 
@@ -48,7 +49,7 @@ Add a required `groupTicketsByProject: boolean` field to `ProjectContext` in
 ```ts
 // config/config.ts
 /** Whether new tickets go into a directory named for their project. */
-export const DEFAULT_GROUP_TICKETS_BY_PROJECT = false;
+export const DEFAULT_GROUP_TICKETS_BY_PROJECT = true;
 
 // Inside loadProjectContext, after validating schemaVersion
 const { groupTicketsByProject = DEFAULT_GROUP_TICKETS_BY_PROJECT } = config;
@@ -270,7 +271,7 @@ and leave this checkout's configuration and historical files unchanged.
 Use one end-to-end regression to connect these cases. Start with an active
 default project `core` using prefix `CORE` and a second active project `lab`.
 
-1. With the setting omitted, add a ticket without `--project`. Expect
+1. With grouping disabled, add a ticket without `--project`. Expect
    `tickets/CORE-0001.md`.
 2. Enable grouping, create `tickets/core/CORE-0002.md`, then add a ticket
    with `--project lab --id EXPERIMENT`. Expect `tickets/lab/EXPERIMENT.md`.
@@ -294,20 +295,20 @@ Finish with `./work/lt validate` against the repository backlog.
 
 ## Acceptance criteria
 
-- [ ] Config tests cover omission, both boolean values and rejection of
+- [x] Config tests cover omission, both boolean values and rejection of
       non-booleans. Re-running `init` preserves the setting and ticket files.
-- [ ] CLI tests cover explicit, sole and default project selection, custom
+- [x] CLI tests cover explicit, sole and default project selection, custom
       IDs, a custom workspace directory and reuse of an existing folder.
-- [ ] Toggling the setting in either direction preserves `ticket list`,
+- [x] Toggling the setting in either direction preserves `ticket list`,
       `ticket show`, `ticket next` and `validate` results for unchanged
       workspace contents. Sequential allocation, duplicate
       detection and cross-project dependencies work across both layouts
       and archived history.
-- [ ] Title edits and status changes preserve paths. Retention tests cover
+- [x] Title edits and status changes preserve paths. Retention tests cover
       preserve, archive, delete and cleanup previews for nested tickets.
-- [ ] Tests cover mismatched owners, unsafe project IDs, symlink escapes and
+- [x] Tests cover mismatched owners, unsafe project IDs, symlink escapes and
       an occupied destination. Failures leave existing files untouched.
-- [ ] Adding a project validates newly visible tickets before committing.
+- [x] Adding a project validates newly visible tickets before committing.
       Updating a nested ticket cannot leave it under a different owner's ID.
-- [ ] The README covers enabling grouping, manual migration, the catalog
+- [x] The README covers enabling grouping, manual migration, the catalog
       discovery boundary and downgrading safely.

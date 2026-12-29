@@ -186,12 +186,37 @@ child of the repository root. The two retention policies are optional.
 {
   "schemaVersion": 1,
   "directory": "work",
+  "groupTicketsByProject": true,
   "retention": {
     "tickets": { "strategy": "preserve" },
     "projects": { "strategy": "preserve" }
   }
 }
 ```
+
+### Group tickets by project
+
+By default, `ticket add` writes `work/tickets/main/MAIN-0001.md` for project
+`main`. The CLI creates the folder on the first write and names it after the
+selected project ID, even with a custom ticket ID or a default project.
+Project documents and archives keep their flat layout.
+
+Set `"groupTicketsByProject": false` in `.local-tickets` to write new tickets
+directly under `work/tickets/`. This also lets teams keep using the flat layout
+while upgrading older CLI installations that cannot read project folders.
+
+Both layouts can coexist. Changing the setting only affects new tickets.
+To group existing tickets, move each file into the folder matching its
+`project` metadata and run `./work/lt validate`. Before downgrading to a
+flat-only CLI, move nested tickets back to the tickets root and validate again.
+
+The CLI reads one level of directories whose names exactly match known
+project IDs, including closed and archived projects. Use real directories
+with portable names. A ticket in another project's folder fails validation.
+Unrecognized folders are ignored, so removing a project document by hand
+can hide its tickets. Restore the document to make them visible again.
+
+### Markdown documents
 
 Each document begins with an HTML comment containing a marker line and a
 JSON object. Use the ID as the filename stem. The CLI reads the JSON title,
@@ -242,7 +267,7 @@ project ID unless overridden. For random IDs, replace the object with
 Use positive integers for padding and length. Changing generation settings
 leaves existing IDs intact.
 
-A ticket such as `work/tickets/MAIN-0001.md` names its project explicitly.
+A ticket such as `work/tickets/main/MAIN-0001.md` names its project explicitly.
 Every field shown is required. List blocker IDs in `blockedBy`, including
 those in other projects. Keep the work description and acceptance criteria
 in the Markdown body.

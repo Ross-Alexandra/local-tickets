@@ -92,7 +92,7 @@ function planProject(
   }
 
   const catalog = buildProjectCatalog(projects);
-  buildTicketGraph(loadTickets(context, { allowMissing: true }), catalog);
+  buildTicketGraph(loadTickets(context, catalog, { allowMissing: true }), catalog);
   return change;
 }
 

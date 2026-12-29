@@ -2,7 +2,7 @@ import { lstatSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIGURATION_FILENAME, resolveProjectRoot, type ProjectRootOptions } from '../project-root/index.ts';
 import {
-  DEFAULT_ARCHIVE_DIRECTORY, DEFAULT_RETENTION_STRATEGY, DEFAULT_WORKSPACE_DIRECTORY, SCHEMA_VERSION,
+  DEFAULT_ARCHIVE_DIRECTORY, DEFAULT_GROUP_TICKETS_BY_PROJECT, DEFAULT_RETENTION_STRATEGY, DEFAULT_WORKSPACE_DIRECTORY, SCHEMA_VERSION,
 } from './config.ts';
 import { PathValidationError } from './path-errors.ts';
 import { overlaps, resolveArchiveDirectory, resolveWorkspaceDirectory } from './paths.ts';
@@ -25,6 +25,9 @@ export function loadProjectContext(options?: ProjectRootOptions, fallbackDirecto
       throw new Error(`schemaVersion must be ${SCHEMA_VERSION}.`);
     }
 
+    const { groupTicketsByProject = DEFAULT_GROUP_TICKETS_BY_PROJECT } = config;
+    if (typeof groupTicketsByProject !== 'boolean') throw new Error('groupTicketsByProject must be a boolean.');
+
     const directory = withPathField('directory', () => resolveWorkspaceDirectory(root, config.directory));
     const ticketsDirectory = join(directory, 'tickets');
     const projectsDirectory = join(directory, 'projects');
@@ -43,6 +46,7 @@ export function loadProjectContext(options?: ProjectRootOptions, fallbackDirecto
       root,
       directory,
       ticketsDirectory,
+      groupTicketsByProject,
       projectsDirectory,
       retention: { tickets, projects },
     };
