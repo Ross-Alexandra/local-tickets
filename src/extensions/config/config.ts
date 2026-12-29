@@ -9,8 +9,11 @@ export const DEFAULT_WORKSPACE_DIRECTORY = 'work';
 /** Whether to place new tickets in a directory named for the owning project. */
 export const DEFAULT_GROUP_TICKETS_BY_PROJECT = true;
 
-/** The strategy used when a ticket or project retention policy is omitted. */
-export const DEFAULT_RETENTION_STRATEGY = RetentionStrategy.preserve;
+/** Strategies applied independently when the corresponding retention policy is omitted. */
+export const DEFAULT_RETENTION_STRATEGIES = {
+  tickets: RetentionStrategy.archive,
+  projects: RetentionStrategy.preserve,
+} as const;
 
 /** The workspace subdirectory containing the default ticket and project archives. */
 export const DEFAULT_ARCHIVE_DIRECTORY = 'archive';

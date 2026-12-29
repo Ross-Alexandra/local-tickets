@@ -10,8 +10,9 @@
 
 Build with `npm run build` before using `./work/lt`. This checkout is its
 own embedded installation. Use `./work/lt init --embedded .` to restore
-missing generated files. Keep both retention policies set to preserve.
-Leave completed tickets and projects in place as historical examples.
+missing generated files. This checkout archives completed and cancelled
+tickets under `work/archive/tickets/<project-id>/` and preserves closed
+projects in `work/projects/`. Keep both as historical examples.
 
 Use `--project setup`, `--project tickets` or `--project projects` when
 adding work. Priorities are 0 (urgent), 1 (high), 2 (normal) and 3 (low).

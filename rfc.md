@@ -110,7 +110,7 @@ The root configuration is JSON:
   "groupTicketsByProject": true,
   "retention": {
     "tickets": {
-      "strategy": "preserve"
+      "strategy": "archive"
     },
     "projects": {
       "strategy": "preserve"
@@ -131,7 +131,8 @@ The same rule applies under the configured ticket archive root. For example,
 `archive/tickets/core/CORE-0002.md` becomes `archive/tickets/CORE-0002.md` when
 flattening. Project archives stay flat.
 
-Omitted ticket or project retention policies default to `preserve`.
+Omitted ticket retention defaults to `archive`. Omitted project retention
+defaults to `preserve`.
 Strategy-specific fields which do not apply to the selected policy are rejected
 rather than silently ignored.
 

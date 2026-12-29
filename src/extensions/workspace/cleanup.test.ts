@@ -169,6 +169,7 @@ it('refuses linked archive folders and rolls back a failed archive move', () => 
 });
 
 it('moves preserved history even when archiving its project in the same cleanup', () => {
+  context.retention.tickets = { strategy: 'preserve' };
   context.retention.projects = { strategy: 'archive', directory: join(context.directory, 'archive') };
   writeProject('core', true);
   writeTicket(source, 'A', 'core', 'done');

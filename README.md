@@ -90,6 +90,8 @@ launcher, `tickets/.gitkeep`, and an active `projects/main.md` with prefix `MAIN
 It prints an optional discovery line for the root `AGENTS.md` and leaves
 that file untouched. Commit the configuration and workspace together,
 including `.gitkeep` so clones include `tickets/` even when the backlog is empty.
+The CLI creates project folders and archive directories on first use.
+They need no additional placeholders.
 
 To customize a new workspace, choose a direct child of the repository
 root and supply the initial project settings.
@@ -188,7 +190,7 @@ child of the repository root. The two retention policies are optional.
   "directory": "work",
   "groupTicketsByProject": true,
   "retention": {
-    "tickets": { "strategy": "preserve" },
+    "tickets": { "strategy": "archive" },
     "projects": { "strategy": "preserve" }
   }
 }
@@ -199,9 +201,8 @@ child of the repository root. The two retention policies are optional.
 By default, `ticket add` writes `work/tickets/main/MAIN-0001.md` for project
 `main`. The CLI creates the folder on the first write and names it after the
 selected project ID, even with a custom ticket ID or a default project.
-If you enable ticket archive retention, the same setting controls where
-completed and cancelled tickets go. Project documents and their archives
-stay flat.
+The same setting controls where completed and cancelled tickets are
+archived by default. Project documents and their archives stay flat.
 
 | `groupTicketsByProject` | Regular ticket | Archived ticket |
 | --- | --- | --- |
@@ -391,6 +392,7 @@ preserves the original title.
 ./work/lt ticket add "Add document autosave" --project core --priority 1
 ./work/lt ticket start CORE-0001
 ./work/lt ticket done CORE-0001
+mv work/archive/tickets/core/CORE-0001.md work/tickets/core/
 ./work/lt ticket reopen CORE-0001
 ./work/lt ticket cancel CORE-0001
 ./work/lt ticket priority CORE-0002 1
@@ -465,9 +467,11 @@ IDs. To reopen an archived project, first move its Markdown file to the regular
 
 ## Retention and cleanup
 
-Set `retention.tickets` and `retention.projects` in `.local-tickets`. Each
-defaults to `{"strategy":"preserve"}`. Retention runs after `ticket done`,
-`ticket cancel`, and `project close`.
+By default, `ticket done` and `ticket cancel` archive the ticket, while
+`project close` keeps the project in `projects/`. Set `retention.tickets`
+and `retention.projects` independently in `.local-tickets`. For example,
+use `"tickets": { "strategy": "preserve" }` inside `retention` to keep
+completed and cancelled tickets in place.
 
 - `preserve` keeps the document in its regular directory. The default active
   views hide terminal tickets and closed projects.
@@ -568,9 +572,12 @@ or update and rebuild the embedded checkout. Check `./work/lt version` and
 `init` with any replacement flags. Version 0.1.0 reads schema version 1.
 
 **Existing workspaces and scripts** should preview `clean --dry-run` before
-the first cleanup after upgrading. With `groupTicketsByProject` omitted,
-`clean` now groups flat tickets even when both retention policies are
-`preserve`. Check documentation links and scripts that reference ticket paths.
+the first cleanup after upgrading. If `retention.tickets` is omitted,
+`clean` archives existing done and cancelled tickets. Set the ticket
+strategy to `preserve` before upgrading to keep the previous default.
+Explicit policies remain unchanged. With `groupTicketsByProject` omitted,
+`clean` groups flat tickets by project. Check documentation links and
+scripts that reference ticket paths.
 Older CLI versions may read grouped regular tickets but miss grouped
 archives. Upgrade all installations before enabling grouped archives or
 set `groupTicketsByProject` to `false` to keep both locations flat.

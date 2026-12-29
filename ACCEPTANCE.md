@@ -12,7 +12,7 @@ launcher after building the package.
 | RFC criterion | Verification |
 | --- | --- |
 | 1. Initialization respects root files | Workspace initialization checks fresh Git roots, repeat runs, conflicts and restored files. |
-| 2. Readable tickets | Ticket mutation commands check the heading, acceptance template and unchanged body. Inspect [an example](work/tickets/SETUP-0004.md). |
+| 2. Readable tickets | Ticket mutation commands check the heading, acceptance template and unchanged body. Inspect [an example](work/archive/tickets/setup/SETUP-0004.md). |
 | 3. Readable project specifications | Project lifecycle commands check headings, completion criteria and closing summaries. Inspect [an example](work/projects/setup.md). |
 | 4. Per-project identifiers | Release acceptance checks sequential, numeric and alphanumeric IDs. [Allocation tests](src/extensions/tickets/mutations.test.ts) cover collisions. |
 | 5. Project selection | Ticket mutation commands check ambiguous, default and explicit selection. Release acceptance exercises the single project and configured default. |
@@ -35,8 +35,8 @@ launcher after building the package.
 
 The first release ships as an npm archive and includes
 [Bash completion](README.md#shell-completion) for commands and flags
-([SETUP-0007](work/tickets/SETUP-0007.md)).
+([SETUP-0007](work/archive/tickets/setup/SETUP-0007.md)).
 
-We cancelled the reviews of [native executables](work/tickets/SETUP-0006.md)
-and [additional package managers](work/tickets/SETUP-0008.md) because
+We cancelled the reviews of [native executables](work/archive/tickets/setup/SETUP-0006.md)
+and [additional package managers](work/archive/tickets/setup/SETUP-0008.md) because
 npm and embedded checkouts cover current installation needs.

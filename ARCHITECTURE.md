@@ -179,4 +179,4 @@ work even outside a workspace. Commands with no service setup can omit their
 local `extensions.ts`.
 
 See [RFC §18](rfc.md#18-implementation-approach) for domain boundaries and
-[SETUP-0001](work/tickets/SETUP-0001.md) for the CLI foundation.
+[SETUP-0001](work/archive/tickets/setup/SETUP-0001.md) for the CLI foundation.

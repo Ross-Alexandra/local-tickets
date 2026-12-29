@@ -42,7 +42,10 @@ describe('project discovery', () => {
       ticketsDirectory: join(root, 'tracking', 'tickets'),
       groupTicketsByProject: true,
       projectsDirectory: join(root, 'tracking', 'projects'),
-      retention: { tickets: { strategy: 'preserve' }, projects: { strategy: 'preserve' } },
+      retention: {
+        tickets: { strategy: 'archive', directory: join(root, 'tracking', 'archive', 'tickets') },
+        projects: { strategy: 'preserve' },
+      },
     };
 
     expect(loadProjectContext({ cwd: root })).toEqual(expected);
@@ -90,6 +93,10 @@ describe('project discovery', () => {
     git(embedded, 'init');
 
     expect(loadProjectContext({ cwd: root }).groupTicketsByProject).toBe(true);
+    expect(loadProjectContext({ cwd: root }).retention).toEqual({
+      tickets: { strategy: 'archive', directory: join(root, 'work', 'archive', 'tickets') },
+      projects: { strategy: 'preserve' },
+    });
     expect(loadProjectContext({ cwd: root }).directory).toBe(join(root, 'work'));
     expect(loadProjectContext({ cwd }).directory).toBe(join(embedded, 'work'));
   });
@@ -208,7 +215,7 @@ describe('workspace configuration', () => {
     configure({ retention: { [entity]: { strategy: 'archive' } } });
 
     expect(loadProjectContext({ root }).retention).toEqual({
-      tickets: { strategy: 'preserve' },
+      tickets: { strategy: 'archive', directory: join(root, 'work', 'archive', 'tickets') },
       projects: { strategy: 'preserve' },
       [entity]: { strategy: 'archive', directory: join(root, 'work', 'archive', entity) },
     });

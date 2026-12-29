@@ -74,9 +74,6 @@ test('the emitted CLI maps an unexpected failure to TypeScript', () => {
 test('creates and reuses the sole project directory and continues numbering across archived history', () => {
   const root = makeMutationWorkspace();
   writeProject(root, 'core');
-  writeFileSync(join(root, '.local-tickets'), JSON.stringify({
-    schemaVersion: 1, directory: 'work', retention: { tickets: { strategy: 'archive' } },
-  }));
   const tickets = join(root, 'work', 'tickets', 'core');
   expect(runCli(['ticket', 'add', 'First'], root).status).toBe(0);
   expect(runCli(['ticket', 'cancel', 'CORE-0001'], root).status).toBe(0);
@@ -95,7 +92,7 @@ test('mixes project directories and flat tickets across configuration changes', 
   writeProject(root, 'core', { default: true });
   writeProject(root, 'lab');
   renameSync(join(root, 'work'), work);
-  const settings = { schemaVersion: 1, directory: 'tracking' };
+  const settings = { schemaVersion: 1, directory: 'tracking', retention: { tickets: { strategy: 'preserve' } } };
   const flat = JSON.stringify({ ...settings, groupTicketsByProject: false });
   writeFileSync(config, flat);
   run('ticket', 'add', 'First');
@@ -194,6 +191,8 @@ describe('release acceptance through the generated launcher', () => {
     expect(json('project', 'list')).not.toContainEqual(expect.objectContaining({ id: 'acceptance' }));
     expect(json('project', 'reopen', 'acceptance')).toMatchObject({ status: 'active' });
 
+    // Return the prerequisite to regular storage before switching from archive to delete.
+    renameSync(join(work, 'archive', 'tickets', 'acceptance', id + '.md'), join(work, 'tickets', 'acceptance', id + '.md'));
     configureRetention(root, { tickets: { strategy: 'delete' }, projects: { strategy: 'archive' } });
     run('clean');
     expect(json('ticket', 'show', 'ACCEPT-CONSUMER')).toMatchObject({ blockedBy: [] });
@@ -346,7 +345,10 @@ describe('read-only workspace commands', () => {
 
     const expectedValidation = {
       status: 0,
-      stdout: '{"valid":true,"projects":4,"tickets":10,"pendingRetention":[]}\n',
+      stdout: JSON.stringify({
+        valid: true, projects: 4, tickets: 10,
+        pendingRetention: ['HISTORY-DONE', 'LAB-CANCELLED', 'LAB-DONE'].map(id => ({ entity: 'ticket', id, strategy: 'archive' })),
+      }) + '\n',
       stderr: '',
     };
     expect(runCli(['validate', '--json'], root)).toEqual(expectedValidation);
@@ -812,6 +814,7 @@ describe('ticket mutation commands', () => {
 
   test('applies valid transitions and preserves the original body and extra metadata', () => {
     const root = makeMutationWorkspace();
+    configureRetention(root, { tickets: { strategy: 'preserve' } });
     const body = '\r\n\r\n# Hand-edited heading\r\n\r\nKeep **this**.  ';
     writeProject(root, 'core');
     writeTicket(root, 'core', 'WORK', { note: { author: 'local' } }, body);
@@ -1291,7 +1294,7 @@ describe('ticket layout cleanup', () => {
     renameSync(join(root, 'work'), work);
     const tickets = join(work, 'tickets');
     const config = join(root, '.local-tickets');
-    const settings = { schemaVersion: 1, directory: 'tracking' };
+    const settings = { schemaVersion: 1, directory: 'tracking', retention: { tickets: { strategy: 'preserve' } } };
     writeFileSync(config, JSON.stringify(settings));
     const run = (...args: string[]) => execFileSync(execPath, [entry, ...args], { cwd: root, encoding: 'utf8' });
     const flat = join(tickets, 'draft.md');
@@ -1600,6 +1603,20 @@ describe('workspace initialization', () => {
     expect(readFileSync(placeholder, 'utf8')).toBe('');
     expect(runCli(['validate'], clone).status).toBe(0);
     expect(runCli(['ticket', 'add', 'First task'], clone).stdout).toContain('MAIN-0001');
+
+    const ticket = join(clone, 'planning/tickets/main/MAIN-0001.md');
+    const archive = join(clone, 'planning/archive/tickets/main/MAIN-0001.md');
+    expect(existsSync(ticket)).toBe(true);
+    expect(existsSync(join(clone, 'planning/archive'))).toBe(false);
+    expect(runCli(['ticket', 'start', 'MAIN-0001'], clone).status).toBe(0);
+    expect(runCli(['ticket', 'done', 'MAIN-0001'], clone).status).toBe(0);
+    expect(existsSync(ticket)).toBe(false);
+    expect(existsSync(archive)).toBe(true);
+    // The sole non-closed project is the implicit default and cannot be closed.
+    expect(runCli(['project', 'add', 'lab'], clone).status).toBe(0);
+    expect(runCli(['project', 'close', 'main'], clone).status).toBe(0);
+    expect(existsSync(join(clone, 'planning/projects/main.md'))).toBe(true);
+    expect(runCli(['validate'], clone).status).toBe(0);
 
     writeFileSync(placeholder, 'Keep this directory');
     expect(runCli(['init'], clone).status).toBe(0);

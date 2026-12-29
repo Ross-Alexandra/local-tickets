@@ -2,7 +2,7 @@ import { lstatSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIGURATION_FILENAME, resolveProjectRoot, type ProjectRootOptions } from '../project-root/index.ts';
 import {
-  DEFAULT_ARCHIVE_DIRECTORY, DEFAULT_GROUP_TICKETS_BY_PROJECT, DEFAULT_RETENTION_STRATEGY, DEFAULT_WORKSPACE_DIRECTORY, SCHEMA_VERSION,
+  DEFAULT_ARCHIVE_DIRECTORY, DEFAULT_GROUP_TICKETS_BY_PROJECT, DEFAULT_RETENTION_STRATEGIES, DEFAULT_WORKSPACE_DIRECTORY, SCHEMA_VERSION,
 } from './config.ts';
 import { PathValidationError } from './path-errors.ts';
 import { overlaps, resolveArchiveDirectory, resolveWorkspaceDirectory } from './paths.ts';
@@ -75,7 +75,7 @@ function parseRetention(
   workspace: string,
   activeDirectories: readonly string[],
 ): RetentionPolicy {
-  const configuredPolicy = policy === undefined ? { strategy: DEFAULT_RETENTION_STRATEGY } : policy;
+  const configuredPolicy = policy === undefined ? { strategy: DEFAULT_RETENTION_STRATEGIES[entity] } : policy;
   const field = `retention.${entity}`;
   if (!isConfigurationObject(configuredPolicy)) throw new Error(`${field} must be an object.`);
 
