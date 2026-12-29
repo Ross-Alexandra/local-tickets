@@ -99,10 +99,73 @@ it('preflights duplicate archive basenames before moving any tickets', () => {
   mkdirSync(join(context.ticketsDirectory, 'core'));
   writeTicket(source, 'A', 'core', 'done');
   writeTicket(target, 'B', 'core', 'done');
-  expect(() => cleanWorkspace(context, false)).toThrow('both archive to');
+  expect(() => cleanWorkspace(context, false)).toThrow('both target');
   expect(existsSync(source)).toBe(true);
   expect(existsSync(target)).toBe(true);
   expect(existsSync(context.retention.tickets.directory)).toBe(false);
+});
+
+it.each([true, false])('reserves pending archive and layout destinations together with grouping %s', grouped => {
+  const archive = join(context.directory, 'archive');
+  context.retention.tickets = { strategy: 'archive', directory: archive };
+  context.groupTicketsByProject = grouped;
+  const old = join(archive, grouped ? '' : 'core', 'A.md');
+  mkdirSync(join(archive, 'core'), { recursive: true });
+  writeTicket(old, 'OLD', 'core', 'cancelled');
+  writeTicket(source, 'A', 'core', 'done');
+  const other = join(context.ticketsDirectory, '0.md');
+  writeTicket(other, '0', 'core', 'done');
+
+  for (const dryRun of [true, false]) {
+    expect(() => cleanWorkspace(context, dryRun)).toThrow('Tickets "A" and "OLD" both target');
+    expect(existsSync(old)).toBe(true);
+    expect(existsSync(source)).toBe(true);
+    expect(existsSync(other)).toBe(true);
+    expect(link).not.toHaveBeenCalled();
+  }
+});
+
+it('archives identical filenames under distinct projects and rejects a later flattening collision', () => {
+  const archive = join(context.directory, 'history');
+  context.retention.tickets = { strategy: 'archive', directory: archive };
+  const lab = { id: 'lab', title: 'Lab', status: 'active', identifiers: { prefix: 'LAB' }, createdAt };
+  writeFileSync(join(context.projectsDirectory, 'lab.md'), `<!-- local-tickets-project\n${JSON.stringify(lab)}\n-->`);
+  mkdirSync(join(context.ticketsDirectory, 'lab'));
+  writeTicket(source, 'A', 'core', 'done');
+  writeTicket(join(context.ticketsDirectory, 'lab', 'A.md'), 'B', 'lab', 'cancelled');
+
+  context.groupTicketsByProject = false;
+  expect(() => cleanWorkspace(context, false)).toThrow('both target');
+  context.groupTicketsByProject = true;
+  const preview = cleanWorkspace(context, true);
+  expect(preview.moves).toEqual([]);
+  expect(existsSync(archive)).toBe(false);
+  expect(cleanWorkspace(context, false)).toEqual(preview);
+  context.groupTicketsByProject = false;
+  expect(() => cleanWorkspace(context, true)).toThrow('both target');
+  expect(() => cleanWorkspace(context, false)).toThrow('both target');
+  expect(existsSync(join(archive, 'core', 'A.md'))).toBe(true);
+  expect(existsSync(join(archive, 'lab', 'A.md'))).toBe(true);
+});
+
+it('refuses linked archive folders and rolls back a failed archive move', () => {
+  const archive = join(context.directory, 'archive');
+  context.retention.tickets = { strategy: 'archive', directory: archive };
+  mkdirSync(archive);
+  const folder = join(archive, 'core');
+  symlinkSync(context.projectsDirectory, folder, 'junction');
+  writeTicket(source, 'A', 'core', 'done');
+  expect(() => cleanWorkspace(context, true)).toThrow('symlink');
+  expect(() => cleanWorkspace(context, false)).toThrow('symlink');
+  expect(existsSync(join(context.projectsDirectory, 'A.md'))).toBe(false);
+  unlinkSync(folder);
+
+  unlink.mockImplementationOnce(() => { throw new Error('busy'); });
+  expect(() => cleanWorkspace(context, false)).toThrow(/Could not archive ticket "A".*busy/u);
+  expect(existsSync(source)).toBe(true);
+  expect(existsSync(join(folder, 'A.md'))).toBe(false);
+  expect(cleanWorkspace(context, false).actions).toHaveLength(1);
+  expect(existsSync(join(folder, 'A.md'))).toBe(true);
 });
 
 it('moves preserved history even when archiving its project in the same cleanup', () => {
@@ -110,7 +173,7 @@ it('moves preserved history even when archiving its project in the same cleanup'
   writeProject('core', true);
   writeTicket(source, 'A', 'core', 'done');
   const preview = cleanWorkspace(context, true);
-  expect(preview.moves).toEqual([{ sourcePath: source, destination: target, id: 'A', project: 'core' }]);
+  expect(preview.moves).toEqual([{ sourcePath: source, destination: target, id: 'A', project: 'core', archived: false }]);
   expect(cleanWorkspace(context, false)).toEqual(preview);
   expect(existsSync(target)).toBe(true);
   expect(existsSync(join(context.retention.projects.directory, 'core.md'))).toBe(true);

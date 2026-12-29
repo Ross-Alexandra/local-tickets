@@ -1,4 +1,3 @@
-import { basename, join } from 'node:path';
 import { RetentionStrategy, type ProjectContext } from '../config/index.ts';
 import { applyTicketMove, planTicketMoves, TicketStatus, type TicketMove } from '../tickets/index.ts';
 import { listPendingRetention, type PendingRetention } from './retention.ts';
@@ -55,7 +54,6 @@ function planCleanup(context: ProjectContext, initial: Workspace): CleanupResult
   const actions: PendingRetention[] = [];
   const previewed = { ticket: new Set<string>(), project: new Set<string>() };
   const departing = new Set<string>();
-  const archives = new Map<string, string>();
   while (true) {
     const pending = listPendingRetention(context, workspace).filter(item => !previewed[item.entity].has(item.id));
     const action = nextAction(pending, workspace);
@@ -70,16 +68,6 @@ function planCleanup(context: ProjectContext, initial: Workspace): CleanupResult
       if (!ticket) throw new Error(`Missing ticket ${JSON.stringify(action.id)}.`);
 
       departing.add(ticket.sourcePath);
-      const policy = context.retention.tickets;
-      if (policy.strategy === RetentionStrategy.archive) {
-        // Two nested documents can share a filename but the ticket archive is flat.
-        const target = join(policy.directory, basename(ticket.sourcePath));
-        const previous = archives.get(target);
-        if (previous) {
-          throw new Error(`Tickets ${JSON.stringify(previous)} and ${JSON.stringify(ticket.id)} both archive to ${JSON.stringify(target)}.`);
-        }
-        archives.set(target, ticket.id);
-      }
     }
 
     actions.push(action);

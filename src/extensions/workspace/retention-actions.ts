@@ -1,7 +1,7 @@
 import { basename, join, relative } from 'node:path';
 import { resolveArchiveDirectory, RetentionStrategy, type ProjectContext } from '../config/index.ts';
 import { archiveDocument, assertArchiveDestinationAvailable, commitDocument, deleteDocument } from '../documents/index.ts';
-import { buildTicketGraph, prepareTicketUpdate, type Ticket, type TicketGraph } from '../tickets/index.ts';
+import { archiveTicket, buildTicketGraph, prepareTicketUpdate, type Ticket, type TicketGraph } from '../tickets/index.ts';
 import type { PendingRetention } from './retention.ts';
 import type { Workspace } from './store.ts';
 
@@ -17,16 +17,22 @@ export function runRetentionAction(
   try {
     if (action.blockedBy) throw new Error('Resolve the outstanding ticket references first.');
 
-    const resource = entity === 'ticket' ? workspace.graph.byId.get(id) : workspace.catalog.byId.get(id);
-    if (!resource) throw new Error('The document is no longer in the workspace.');
+    if (entity === 'ticket') {
+      const ticket = workspace.graph.byId.get(id);
+      if (!ticket) throw new Error('The ticket is no longer in the workspace.');
+      if (strategy === RetentionStrategy.delete) return deleteTicket(context.directory, workspace, ticket, dryRun);
 
-    if (strategy === RetentionStrategy.archive) {
-      archiveEntity(context, entity, resource.sourcePath, dryRun);
-    } else if (entity === 'ticket') {
-      return deleteTicket(context.directory, workspace, resource, dryRun);
-    } else if (!dryRun) {
-      // Pending analysis already checked that the closed project owns no tickets.
-      deleteDocument(context.directory, resource.sourcePath);
+      archiveTicket(context, ticket, dryRun);
+    } else {
+      const project = workspace.catalog.byId.get(id);
+      if (!project) throw new Error('The project is no longer in the workspace.');
+
+      if (strategy === RetentionStrategy.archive) {
+        archiveProject(context, project.sourcePath, dryRun);
+      } else if (!dryRun) {
+        // Pending analysis already checked that the closed project owns no tickets.
+        deleteDocument(context.directory, project.sourcePath);
+      }
     }
 
     return workspace.graph;
@@ -36,10 +42,8 @@ export function runRetentionAction(
   }
 }
 
-function archiveEntity(
-  context: ProjectContext, entity: PendingRetention['entity'], sourcePath: string, dryRun: boolean,
-): void {
-  const policy = entity === 'ticket' ? context.retention.tickets : context.retention.projects;
+function archiveProject(context: ProjectContext, sourcePath: string, dryRun: boolean): void {
+  const policy = context.retention.projects;
   if (policy.strategy !== RetentionStrategy.archive) throw new Error('Expected an archive policy.');
 
   const archiveDirectory = resolveArchiveDirectory(context.directory, relative(context.directory, policy.directory), [

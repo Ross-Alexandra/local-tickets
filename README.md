@@ -199,15 +199,18 @@ child of the repository root. The two retention policies are optional.
 By default, `ticket add` writes `work/tickets/main/MAIN-0001.md` for project
 `main`. The CLI creates the folder on the first write and names it after the
 selected project ID, even with a custom ticket ID or a default project.
-Project documents and archives keep their flat layout.
+If you enable ticket archive retention, the same setting controls where
+completed and cancelled tickets go. Project documents and their archives
+stay flat.
 
-Set `"groupTicketsByProject": false` in `.local-tickets` to write new tickets
-directly under `work/tickets/`. This also lets teams keep using the flat layout
-while upgrading older CLI installations that cannot read project folders.
+| `groupTicketsByProject` | Regular ticket | Archived ticket |
+| --- | --- | --- |
+| Omitted or `true` | `work/tickets/main/MAIN-0001.md` | `work/archive/tickets/main/MAIN-0001.md` |
+| `false` | `work/tickets/MAIN-0001.md` | `work/archive/tickets/MAIN-0001.md` |
 
-Both layouts can coexist. Changing the setting controls where new tickets
-go. To move existing tickets, set the desired layout, then run these commands
-from the repository root.
+Both layouts can coexist in either location. Changing the setting affects
+new tickets and new archive operations immediately. To reorganize existing
+files, set the desired layout and run these commands from the repository root.
 
 ```sh
 ./work/lt clean --dry-run
@@ -413,7 +416,7 @@ selected project must be active.
 Lifecycle commands preserve the Markdown body. Dependencies are satisfied
 only while the referenced ticket is `done`. Reopening a ticket in a closed
 project requires reopening the project first. To reopen an archived ticket,
-first move its Markdown file to the regular `tickets/` directory.
+first move its Markdown file back under `tickets/` or `tickets/<project-id>/`.
 
 `ticket priority` sets the ticket's base priority using the same non-negative
 safe integer range as `ticket add`. In the example, `--on LAB-0001` makes
@@ -478,22 +481,30 @@ defaults to `{"strategy":"preserve"}`. Retention runs after `ticket done`,
   depends on it. Project deletion requires a closed project with no tickets
   and requires ticket delete retention whenever tickets are present.
 
+For example, with `retention.tickets` set to
+`{"strategy":"archive","directory":"history/completed"}`, a grouped ticket
+for project `core` named `draft.md` moves to
+`work/history/completed/core/draft.md`. The CLI creates archive directories
+on demand and preserves custom filenames. Keep ticket archive retention
+enabled while reading or migrating that archive.
+
 Use `validate` to see pending retention, including after manual status edits.
 `validate` accepts mixed layouts. Use `clean --dry-run` to preview pending
 retention and file moves together. It checks for conflicts without creating
-directories. For example, two tickets named `draft.md` in different folders
-cannot both move to the tickets root. Rename one file and preview again.
+directories. Two projects can each archive `draft.md` in grouped folders.
+Flattening that archive would cause a collision. Rename one file and preview
+again.
 
-`clean` applies retention first, then moves remaining regular tickets to the
-configured layout in ticket ID order. This includes preserved history and
-tickets whose deletion is blocked. The CLI reports blockers by ID. Layout
+`clean` applies retention first, then reorganizes regular and archived tickets
+within their respective directories in ticket ID order. This includes
+preserved history and tickets whose deletion is blocked. The CLI reports blockers by ID. Layout
 moves preserve filenames, contents and permissions. Empty folders remain.
 The CLI does not update links to moved files. Repeat cleanup to check that
 there is no work left.
 
 Run workspace writes and manual edits one at a time. An operational failure
 exits with status 1. Earlier actions may have succeeded. Resolve the reported
-failure and rerun `clean`. Layout moves use hard links on the same filesystem.
+failure and rerun `clean`. Ticket moves use hard links on the same filesystem.
 If interrupted between linking the new path and removing the old one, inspect
 both paths in the duplicate ID error. Confirm the documents are identical
 before removing the extra link, then validate and retry.
@@ -560,7 +571,9 @@ or update and rebuild the embedded checkout. Check `./work/lt version` and
 the first cleanup after upgrading. With `groupTicketsByProject` omitted,
 `clean` now groups flat tickets even when both retention policies are
 `preserve`. Check documentation links and scripts that reference ticket paths.
-Set `groupTicketsByProject` to `false` to keep the flat layout.
+Older CLI versions may read grouped regular tickets but miss grouped
+archives. Upgrade all installations before enabling grouped archives or
+set `groupTicketsByProject` to `false` to keep both locations flat.
 
 ## Development commands
 

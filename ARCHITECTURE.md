@@ -94,6 +94,10 @@ test files themselves.
   prepares safe replacement paths for stored documents. Ticket and project code
   supplies the metadata marker, validates its fields, and chooses which
   directories and files to use.
+- `src/extensions/tickets/` reads flat files and project directories under
+  the regular ticket root and the configured ticket archive. `paths.ts`
+  resolves destinations for both roots. `layout.ts` checks incoming archive
+  destinations together with layout moves before cleanup applies retention.
 - `src/extensions/workspace/` assembles the validated project catalog and
   ticket graph, coordinates ticket and project lifecycle writes, and applies
   retention after terminal transitions. The retention coordinator uses the

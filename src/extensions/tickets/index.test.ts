@@ -145,11 +145,15 @@ describe('loadTickets', () => {
       const folder = id === 'core' ? projectArchive : context.projectsDirectory;
       writeFileSync(join(folder, id + '.md'), `<!-- local-tickets-project\n${JSON.stringify(project)}\n-->`);
       mkdirSync(join(directory, id));
+      mkdirSync(join(archive, id));
     }
     const catalog = loadProjectCatalog(context);
-    const paths = [join(directory, 'z.md'), join(directory, 'core', 'b.md'), join(directory, 'lab', 'a.md'), join(archive, 'a.md')];
+    const paths = [
+      join(directory, 'z.md'), join(directory, 'core', 'b.md'), join(directory, 'lab', 'a.md'),
+      join(archive, 'z.md'), join(archive, 'core', 'b.md'), join(archive, 'lab', 'a.md'),
+    ];
     for (const path of paths) {
-      const project = path === paths[2] ? 'lab' : 'core';
+      const project = path === paths[2] || path === paths[5] ? 'lab' : 'core';
       writeFileSync(path, ticketDocument(JSON.stringify({ ...metadata, project, status: 'done' })));
     }
     const deeper = join(directory, 'lab', 'deeper');
@@ -157,10 +161,16 @@ describe('loadTickets', () => {
     writeFileSync(join(deeper, 'ignored.md'), 'Ignored');
     const tickets = loadTickets(context, catalog);
     expect(tickets.map(ticket => ticket.sourcePath)).toEqual(paths);
-    expect(tickets.filter(ticket => ticket.archived)).toEqual([tickets[3]]);
+    expect(tickets.filter(ticket => ticket.archived)).toEqual(tickets.slice(3));
 
     rmSync(directory, { recursive: true });
-    expect(loadTickets(context, catalog, { allowMissing: true })).toEqual([tickets[3]]);
+    expect(loadTickets(context, catalog, { allowMissing: true })).toEqual(tickets.slice(3));
+
+    const nested = join(archive, 'core', 'b.md');
+    writeFileSync(nested, ticketDocument(JSON.stringify(metadata)));
+    expect(() => loadTickets(context, catalog, { allowMissing: true })).toThrow('must be terminal');
+    writeFileSync(nested, ticketDocument(JSON.stringify({ ...metadata, project: 'lab', status: 'done' })));
+    expect(() => loadTickets(context, catalog, { allowMissing: true })).toThrow('directory requires project "core"');
   });
 
   it('reports the first malformed candidate in filename order', () => {

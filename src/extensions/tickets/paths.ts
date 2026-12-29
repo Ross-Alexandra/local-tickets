@@ -1,19 +1,35 @@
 import { lstatSync, mkdirSync, readdirSync, readlinkSync, realpathSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import type { ProjectContext } from '../config/index.ts';
+import { RetentionStrategy, type ProjectContext } from '../config/index.ts';
 import { isPortableDirectoryName } from '../documents/index.ts';
 import type { Ticket } from './types.ts';
 
+/** A regular or archived ticket root with the workspace layout applied. */
+export interface TicketStorage {
+  readonly directory: string;
+  readonly archived: boolean;
+  readonly groupTicketsByProject: boolean;
+}
+
+/** Resolve the storage used for newly created tickets. */
+export function regularTicketStorage(context: ProjectContext): TicketStorage {
+  return { directory: context.ticketsDirectory, archived: false, groupTicketsByProject: context.groupTicketsByProject };
+}
+
+/** Resolve the storage used for archived tickets. Throws if ticket archival is disabled. */
+export function archivedTicketStorage(context: ProjectContext): TicketStorage {
+  const policy = context.retention.tickets;
+  if (policy.strategy !== RetentionStrategy.archive) throw new Error('Expected ticket archive storage.');
+
+  return { directory: policy.directory, archived: true, groupTicketsByProject: context.groupTicketsByProject };
+}
+
 /** Choose the destination for a validated ticket filename without creating directories. */
-export function ticketPathForLayout(
-  context: Pick<ProjectContext, 'ticketsDirectory' | 'groupTicketsByProject'>,
-  projectId: string,
-  filename: string,
-): string {
-  if (!context.groupTicketsByProject) return join(context.ticketsDirectory, filename);
+export function ticketPathForLayout(storage: TicketStorage, projectId: string, filename: string): string {
+  if (!storage.groupTicketsByProject) return join(storage.directory, filename);
 
   requireProjectDirectoryName(projectId);
-  return join(context.ticketsDirectory, projectId, filename);
+  return join(storage.directory, projectId, filename);
 }
 
 /** Reject project IDs that cannot safely name a ticket directory. */
@@ -23,7 +39,7 @@ export function requireProjectDirectoryName(projectId: string): void {
   }
 }
 
-/** Reject links and non-directories. Only initialization may omit the tickets root. */
+/** Reject links and non-directories. An archive or a root being initialized may be absent. */
 export function hasTicketsDirectory(path: string, allowMissing = false): boolean {
   const entry = lstatSync(path, { throwIfNoEntry: !allowMissing });
   if (!entry) return false;

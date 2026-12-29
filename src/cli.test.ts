@@ -80,7 +80,7 @@ test('creates and reuses the sole project directory and continues numbering acro
   const tickets = join(root, 'work', 'tickets', 'core');
   expect(runCli(['ticket', 'add', 'First'], root).status).toBe(0);
   expect(runCli(['ticket', 'cancel', 'CORE-0001'], root).status).toBe(0);
-  expect(existsSync(join(root, 'work', 'archive', 'tickets', 'CORE-0001.md'))).toBe(true);
+  expect(existsSync(join(root, 'work', 'archive', 'tickets', 'core', 'CORE-0001.md'))).toBe(true);
   expect(runCli(['ticket', 'add', 'Second'], root).status).toBe(0);
   expect(runCli(['ticket', 'add', 'Third'], root).status).toBe(0);
   expect(readdirSync(tickets).sort()).toEqual(['CORE-0002.md', 'CORE-0003.md']);
@@ -682,7 +682,7 @@ describe('edit-title', () => {
     expect(runCli(['clean'], root).status).toBe(0);
     for (const [entity, id, status] of [['ticket', 'A', 'done'], ['project', 'core', 'closed']] as const) {
       expect(runCli(['edit-title', entity, id, 'New'], root).status).toBe(0);
-      const file = join(root, 'work', 'archive', entity + 's', id + '.md');
+      const file = join(root, 'work', 'archive', entity + 's', entity === 'ticket' ? 'core' : '', id + '.md');
       expect(readFileSync(file, 'utf8')).toContain(`"status": "${status}"`);
       expect(readFileSync(file, 'utf8')).toContain('# New');
     }
@@ -1189,7 +1189,7 @@ describe('project lifecycle commands', () => {
     const show = () => runCli(['project', 'show', 'core', '--json'], root).stdout;
     expect(JSON.parse(show())).toMatchObject({ status: 'active', body });
     const tickets = [
-      join(ticketArchive, 'CORE-0001.md'),
+      join(ticketArchive, 'core', 'CORE-0001.md'),
       join(ticketArchive, 'CORE-0002.md'),
       join(root, 'work', 'tickets', 'LAB-0001.md'),
     ];
@@ -1229,6 +1229,57 @@ describe('project lifecycle commands', () => {
 });
 
 describe('ticket layout cleanup', () => {
+  test('reconciles a custom ticket archive and regular tickets together in both directions', () => {
+    const root = makeMutationWorkspace();
+    const work = join(root, 'work');
+    const archive = join(work, 'history', 'completed');
+    const tickets = join(work, 'tickets');
+    const run = (...args: string[]) => execFileSync(execPath, [entry, ...args], { cwd: root, encoding: 'utf8' });
+    const configure = (groupTicketsByProject: boolean) => writeFileSync(join(root, '.local-tickets'), JSON.stringify({
+      schemaVersion: 1, directory: 'work', groupTicketsByProject,
+      retention: { tickets: { strategy: 'archive', directory: 'history/completed' } },
+    }));
+    configure(true);
+    writeProject(root, 'core', { default: true });
+    writeProject(root, 'lab');
+    run('ticket', 'add', 'First');
+    run('ticket', 'add', 'Second', '--project', 'lab');
+    run('ticket', 'add', 'Third');
+    run('ticket', 'block', 'CORE-0002', '--on', 'CORE-0001');
+    run('ticket', 'start', 'CORE-0001');
+    run('ticket', 'done', 'CORE-0001');
+    run('ticket', 'cancel', 'LAB-0001');
+
+    const grouped = join(archive, 'core', 'draft.md');
+    renameSync(join(archive, 'core', 'CORE-0001.md'), grouped);
+    chmodSync(grouped, 0o640);
+    const original = readFileSync(grouped);
+    const mode = statSync(grouped).mode;
+    expect(run('ticket', 'list', '--status', 'done')).toContain('CORE-0001');
+    expect(run('ticket', 'list', '--status', 'cancelled')).toContain('LAB-0001');
+    expect(run('ticket', 'next')).toContain('CORE-0002');
+    for (const group of [false, true]) {
+      configure(group);
+      const before = readdirSync(work, { recursive: true });
+      const preview = run('clean', '--dry-run');
+      expect(preview.match(/Would move ticket/g)).toHaveLength(3);
+      expect(preview).toContain('history/completed/core/draft.md');
+      expect(preview).toContain('tickets/core/CORE-0002.md');
+      expect(readdirSync(work, { recursive: true })).toEqual(before);
+      expect(run('clean')).toBe(preview.replaceAll('Would move', 'Moved'));
+      expect(run('clean')).toBe('No pending cleanup.\n');
+      const path = group ? grouped : join(archive, 'draft.md');
+      expect(readFileSync(path)).toEqual(original);
+      expect(statSync(path).mode).toBe(mode);
+      expect(existsSync(join(archive, group ? 'lab' : '', 'LAB-0001.md'))).toBe(true);
+      expect(existsSync(join(tickets, group ? 'core' : '', 'CORE-0002.md'))).toBe(true);
+      expect(run('ticket', 'show', 'CORE-0001')).toContain('First');
+      expect(run('ticket', 'next')).toContain('CORE-0002');
+      expect(run('validate')).toContain('Workspace is valid');
+    }
+    expect(run('ticket', 'add', 'Later', '--project', 'lab')).toContain('LAB-0002');
+  }, 20000);
+
   test('previews, groups and flattens mixed layouts without rewriting documents', () => {
     const root = makeMutationWorkspace();
     writeProject(root, 'core');
@@ -1367,7 +1418,7 @@ describe('retention commands', () => {
     const terminal = runCli(['ticket', 'show', 'CORE-1'], root);
     expect(terminal.status).toBe(tickets === 'delete' ? 1 : 0);
     expect(existsSync(join(work, 'tickets', 'CORE-1.md'))).toBe(tickets === 'preserve');
-    expect(existsSync(join(work, 'history/work', 'CORE-1.md'))).toBe(tickets === 'archive');
+    expect(existsSync(join(work, 'history/work/core', 'CORE-1.md'))).toBe(tickets === 'archive');
     const dependent = runCli(['ticket', 'show', 'LAB-1', '--json'], root);
     expect(JSON.parse(dependent.stdout)).toMatchObject({
       body: '\n\nMention CORE-1 in prose.',
@@ -1451,7 +1502,7 @@ describe('retention commands', () => {
     }
     expect(runCli(['clean', '--dry-run'], root).stdout).toBe('Would archive ticket "CORE-1".\nWould archive project "core".\n');
     expect(existsSync(join(work, 'archive'))).toBe(false);
-    const collision = join(work, 'archive/tickets/CORE-1.md');
+    const collision = join(work, 'archive/tickets/core/CORE-1.md');
     mkdirSync(collision, { recursive: true });
     expect(runCli(['clean', '--dry-run'], root)).toMatchObject({
       status: 1, stderr: expect.stringContaining('already occupied'),
@@ -1471,7 +1522,7 @@ describe('retention commands', () => {
     writeTicket(root, 'core', 'CORE-1');
     expect(runCli(['ticket', 'cancel', 'CORE-1'], root)).toMatchObject({ status: 0, stderr: '' });
     expect(existsSync(join(root, 'work/tickets/CORE-1.md'))).toBe(false);
-    const archivePath = join(root, 'work/archive/tickets/CORE-1.md');
+    const archivePath = join(root, 'work/archive/tickets/core/CORE-1.md');
     expect(existsSync(archivePath)).toBe(strategy === 'archive');
   });
 

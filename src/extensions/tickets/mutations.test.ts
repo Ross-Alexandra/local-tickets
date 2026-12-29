@@ -183,7 +183,7 @@ describe('ticket mutations', () => {
   });
 
   it('rejects explicit duplicates across projects and in the configured archive', () => {
-    const archive = join(context.directory, 'archive', 'tickets');
+    const archive = join(context.directory, 'archive', 'tickets', 'core');
     mkdirSync(archive, { recursive: true });
     writeFileSync(join(root, '.local-tickets'), JSON.stringify({
       schemaVersion: 1, directory: 'tracking', retention: { tickets: { strategy: 'archive' } },
@@ -194,6 +194,10 @@ describe('ticket mutations', () => {
       ...contents, project: 'core', id: 'HISTORIC', status: TicketStatus.done,
     }));
 
+    const document = readFileSync(join(archive, 'history.md'));
+    expect(() => updateTicket(context, 'HISTORIC', { project: 'other' })).toThrow('directory requires project "core"');
+    expect(() => updateTicket(context, 'HISTORIC', { status: TicketStatus.doing })).toThrow('must be terminal');
+    expect(readFileSync(join(archive, 'history.md'))).toEqual(document);
     expect(() => createTicket(context, { ...contents, id: 'HISTORIC' })).toThrow('Duplicate ticket ID "HISTORIC"');
     expect(createTicket(context, { ...contents, blockedBy: ['HISTORIC'] }).graph.readiness.get('OTHER-0001'))
       .toEqual({ state: 'ready' });

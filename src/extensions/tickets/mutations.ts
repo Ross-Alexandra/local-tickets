@@ -9,9 +9,11 @@ import { TICKET_TRANSITION_SOURCES } from './config.ts';
 import { buildTicketGraph } from './graph.ts';
 import { allocateTicketId } from './identifiers.ts';
 import { parseTicket, parseTicketWithMetadata } from './parser.ts';
-import { ensureProjectTicketDirectory, ticketPathForLayout, requireMatchingProject } from './paths.ts';
+import {
+  archivedTicketStorage, ensureProjectTicketDirectory, regularTicketStorage, requireMatchingProject, ticketPathForLayout,
+} from './paths.ts';
 import { serializeTicket } from './serializer.ts';
-import { loadTickets, requireTicketRetentionCompatibility } from './store.ts';
+import { loadTickets, requireTerminalArchivedTicket, requireTicketRetentionCompatibility } from './store.ts';
 import { TicketStatus, type NewTicket, type Ticket, type TicketChanges, type TicketGraph, type TicketMutation } from './types.ts';
 
 /**
@@ -27,13 +29,14 @@ export function createTicket(context: ProjectContext, contents: NewTicket): Tick
   const filename = markdownFilename(id);
   if (filename === undefined) throw new Error(`Ticket ID ${JSON.stringify(id)} cannot be used as a ticket filename.`);
 
-  const sourcePath = ticketPathForLayout(context, project.id, filename);
+  const storage = regularTicketStorage(context);
+  const sourcePath = ticketPathForLayout(storage, project.id, filename);
   const document = serializeTicket({ ...contents, id, project: project.id });
   const ticket = parseTicket(document, sourcePath);
   const graph = buildTicketGraph([...tickets, ticket], catalog);
 
   withTicketFileContext(() => {
-    if (context.groupTicketsByProject) ensureProjectTicketDirectory(context.ticketsDirectory, dirname(sourcePath));
+    if (storage.groupTicketsByProject) ensureProjectTicketDirectory(storage.directory, dirname(sourcePath));
 
     const destination = resolveDocumentDestination(context.directory, sourcePath);
     commitDocument(destination, document);
@@ -139,8 +142,10 @@ function writeTicketUpdate(
   const { ticket, destination, document, replacementMode } =
     prepareTicketUpdate(context.directory, existing, current => getChanges(current, currentGraph));
 
+  if (existing.archived) requireTerminalArchivedTicket(ticket);
+  const storage = existing.archived ? archivedTicketStorage(context) : regularTicketStorage(context);
   const parent = dirname(existing.sourcePath);
-  if (!existing.archived && parent !== context.ticketsDirectory) requireMatchingProject(ticket, basename(parent));
+  if (parent !== storage.directory) requireMatchingProject(ticket, basename(parent));
 
   const graph = buildTicketGraph(tickets.map(candidate => candidate.id === id ? ticket : candidate), catalog);
 

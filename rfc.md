@@ -75,6 +75,8 @@ project/
     └── archive/
         ├── projects/
         └── tickets/
+            └── core/
+                └── CORE-0002.md
 ```
 
 Responsibilities:
@@ -125,7 +127,9 @@ The optional boolean `groupTicketsByProject` defaults to `true`. New tickets
 go in `tickets/<project-id>/` unless the setting is `false`, which places them
 directly in `tickets/`. Both layouts remain readable. Changing the setting
 leaves existing files in place until `clean` reconciles their locations.
-Ticket archives stay flat.
+The same rule applies under the configured ticket archive root. For example,
+`archive/tickets/core/CORE-0002.md` becomes `archive/tickets/CORE-0002.md` when
+flattening. Project archives stay flat.
 
 Omitted ticket or project retention policies default to `preserve`.
 Strategy-specific fields which do not apply to the selected policy are rejected
@@ -592,13 +596,13 @@ Preview cleanup before applying it, especially after upgrading.
 ./work/lt clean
 ```
 
-Cleanup checks for destination conflicts before applying retention, then
-moves surviving regular tickets into the configured layout in ID order.
-The default groups tickets by project, including preserved history. Set
-`groupTicketsByProject` to `false` to flatten them. Preview performs the
-same planning without changing files. Moves preserve document names and
-contents. Project files and archived tickets do not participate in layout
-migration. Links in other documents may need manual updates.
+Cleanup checks incoming archive destinations and layout moves together
+before applying retention. It then reorganizes regular and archived tickets
+within their respective roots in ID order. The default groups tickets by
+project, including preserved history. Set `groupTicketsByProject` to `false`
+to flatten both locations. Preview performs the same planning without
+changing files. Moves preserve names and contents. Project documents stay
+in their existing layout. Links in other documents may need manual updates.
 
 Default commands hide done and cancelled tickets and closed projects regardless
 of physical retention. `--all`, status filters, and archive-aware commands expose

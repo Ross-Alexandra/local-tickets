@@ -10,7 +10,7 @@ import { TicketStatus, type Ticket } from './types.ts';
 type TicketStoreContext = Pick<ProjectContext, 'ticketsDirectory' | 'retention'>;
 
 /**
- * Load flat tickets, then project directories in name order, then the flat archive.
+ * Load regular tickets then archived tickets, reading flat files before sorted project directories in each root.
  * Only initialization may omit the tickets root. The archive may always be absent.
  * @throws If a ticket is invalid, misplaced or incompatible with retention.
  */
@@ -19,31 +19,14 @@ export function loadTickets(
   catalog: ProjectCatalog,
   options?: { readonly allowMissing?: boolean },
 ): readonly Ticket[] {
-  const tickets: Ticket[] = [];
-  if (hasTicketsDirectory(ticketsDirectory, options?.allowMissing)) {
-    for (const { sourcePath, text } of readMarkdownDocuments(ticketsDirectory)) {
-      tickets.push(parseTicket(text, sourcePath));
-    }
-
-    for (const projectId of projectDirectories(ticketsDirectory, catalog)) {
-      for (const { sourcePath, text } of readMarkdownDocuments(join(ticketsDirectory, projectId))) {
-        const ticket = parseTicket(text, sourcePath);
-        requireMatchingProject(ticket, projectId);
-        tickets.push(ticket);
-      }
-    }
-  }
-
+  const tickets = Array.from(readTicketDirectory(ticketsDirectory, catalog, options?.allowMissing ?? false));
   if (retention.tickets.strategy === RetentionStrategy.archive) {
-    for (const { sourcePath, text } of readMarkdownDocuments(retention.tickets.directory, { allowMissing: true })) {
-      const ticket = parseTicket(text, sourcePath);
-      if (ticket.status !== TicketStatus.done && ticket.status !== TicketStatus.cancelled) {
-        throw new Error(`Archived ticket ${JSON.stringify(ticket.id)} at ${JSON.stringify(sourcePath)} must be terminal. Move it to the regular ticket directory first.`);
-      }
-
+    for (const ticket of readTicketDirectory(retention.tickets.directory, catalog, true)) {
+      requireTerminalArchivedTicket(ticket);
       tickets.push({ ...ticket, archived: true });
     }
   }
+
   if (tickets.length > 0) requireTicketRetentionCompatibility(retention);
 
   return tickets;
@@ -53,6 +36,32 @@ export function loadTickets(
 export function requireTicketRetentionCompatibility(retention: ProjectContext['retention']): void {
   if (retention.projects.strategy === RetentionStrategy.delete && retention.tickets.strategy !== RetentionStrategy.delete) {
     throw new Error('Project delete retention requires ticket delete retention while tickets exist. Change the policies or explicitly purge the tickets.');
+  }
+}
+
+/** Reject nonterminal documents before accepting them into the ticket archive. */
+export function requireTerminalArchivedTicket(ticket: Ticket): void {
+  if (ticket.status !== TicketStatus.done && ticket.status !== TicketStatus.cancelled) {
+    throw new Error(
+      `Archived ticket ${JSON.stringify(ticket.id)} at ${JSON.stringify(ticket.sourcePath)} must be terminal.`
+      + ' Move it to the regular ticket directory first.',
+    );
+  }
+}
+
+function* readTicketDirectory(root: string, catalog: ProjectCatalog, allowMissing: boolean): IterableIterator<Ticket> {
+  if (!hasTicketsDirectory(root, allowMissing)) return;
+
+  for (const { sourcePath, text } of readMarkdownDocuments(root)) {
+    yield parseTicket(text, sourcePath);
+  }
+
+  for (const projectId of projectDirectories(root, catalog)) {
+    for (const { sourcePath, text } of readMarkdownDocuments(join(root, projectId))) {
+      const ticket = parseTicket(text, sourcePath);
+      requireMatchingProject(ticket, projectId);
+      yield ticket;
+    }
   }
 }
 
