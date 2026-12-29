@@ -9,7 +9,7 @@ import { TICKET_TRANSITION_SOURCES } from './config.ts';
 import { buildTicketGraph } from './graph.ts';
 import { allocateTicketId } from './identifiers.ts';
 import { parseTicket, parseTicketWithMetadata } from './parser.ts';
-import { ensureProjectTicketDirectory, newTicketPath, requireMatchingProject } from './paths.ts';
+import { ensureProjectTicketDirectory, ticketPathForLayout, requireMatchingProject } from './paths.ts';
 import { serializeTicket } from './serializer.ts';
 import { loadTickets, requireTicketRetentionCompatibility } from './store.ts';
 import { TicketStatus, type NewTicket, type Ticket, type TicketChanges, type TicketGraph, type TicketMutation } from './types.ts';
@@ -27,7 +27,7 @@ export function createTicket(context: ProjectContext, contents: NewTicket): Tick
   const filename = markdownFilename(id);
   if (filename === undefined) throw new Error(`Ticket ID ${JSON.stringify(id)} cannot be used as a ticket filename.`);
 
-  const sourcePath = newTicketPath(context, project.id, filename);
+  const sourcePath = ticketPathForLayout(context, project.id, filename);
   const document = serializeTicket({ ...contents, id, project: project.id });
   const ticket = parseTicket(document, sourcePath);
   const graph = buildTicketGraph([...tickets, ticket], catalog);

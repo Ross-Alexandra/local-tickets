@@ -5,7 +5,7 @@ import { isPortableDirectoryName } from '../documents/index.ts';
 import type { Ticket } from './types.ts';
 
 /** Choose the destination for a validated ticket filename without creating directories. */
-export function newTicketPath(
+export function ticketPathForLayout(
   context: Pick<ProjectContext, 'ticketsDirectory' | 'groupTicketsByProject'>,
   projectId: string,
   filename: string,
@@ -37,24 +37,31 @@ export function hasTicketsDirectory(path: string, allowMissing = false): boolean
   return true;
 }
 
-/** Create one child under the tickets root, rejecting links, occupied paths and case aliases. */
-export function ensureProjectTicketDirectory(root: string, path: string): void {
+/** Check a project directory without creating it. Return false only for a missing child. */
+export function checkProjectTicketDirectory(root: string, path: string): boolean {
   hasTicketsDirectory(root);
   if (dirname(path) !== root) throw new Error(`Expected a direct child of ${JSON.stringify(root)}.`);
+  if (!hasTicketsDirectory(path, true)) return false;
 
-  if (!lstatSync(path, { throwIfNoEntry: false })) {
-    try {
-      mkdirSync(path);
-    } catch (cause) {
-      // Another writer may have created the directory. Check the winning entry below.
-      if (!(cause instanceof Error && 'code' in cause && cause.code === 'EEXIST')) throw cause;
-    }
-  }
-
-  hasTicketsDirectory(path);
   if (dirname(realpathSync(path)) !== realpathSync(root) || !readdirSync(root).includes(basename(path))) {
     throw new Error(`Expected an exact project directory match at ${JSON.stringify(path)}.`);
   }
+
+  return true;
+}
+
+/** Create one child under the tickets root, rejecting links, occupied paths and case aliases. */
+export function ensureProjectTicketDirectory(root: string, path: string): void {
+  if (checkProjectTicketDirectory(root, path)) return;
+
+  try {
+    mkdirSync(path);
+  } catch (cause) {
+    // Another writer may have created the directory. Check the winning entry below.
+    if (!(cause instanceof Error && 'code' in cause && cause.code === 'EEXIST')) throw cause;
+  }
+
+  if (!checkProjectTicketDirectory(root, path)) throw new Error(`Missing ticket directory at ${JSON.stringify(path)}.`);
 }
 
 /** Reject misplaced nested tickets without inferring ownership from their path. */

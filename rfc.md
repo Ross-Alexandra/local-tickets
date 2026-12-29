@@ -124,7 +124,8 @@ cross-entity behavior such as retention.
 The optional boolean `groupTicketsByProject` defaults to `true`. New tickets
 go in `tickets/<project-id>/` unless the setting is `false`, which places them
 directly in `tickets/`. Both layouts remain readable. Changing the setting
-leaves existing files in place. Ticket archives stay flat.
+leaves existing files in place until `clean` reconciles their locations.
+Ticket archives stay flat.
 
 Omitted ticket or project retention policies default to `preserve`.
 Strategy-specific fields which do not apply to the selected policy are rejected
@@ -426,7 +427,7 @@ separately through `ticket list --doing` or a future `ticket current` command.
 Invoking the CLI without a command or with `--help` lists registered commands
 and their descriptions. `ticket` groups ticket operations and `project` groups
 project operations. `init` initializes a workspace, `validate` checks the
-workspace, and `clean` reconciles pending ticket and project retention. These
+workspace, and `clean` reconciles retention and ticket locations. These
 commands are top-level, along with `help` and `version`. `--version` is an alias
 for `version`.
 
@@ -583,13 +584,21 @@ unless all of that project's tickets have been explicitly purged first.
 
 CLI-driven completion applies retention immediately. Manual metadata edits
 cannot trigger filesystem actions, so the workspace-level `validate` reports
-tickets and projects with pending retention. The workspace-level `clean`
-reconciles both:
+tickets and projects with pending retention. Mixed layouts are valid.
+Preview cleanup before applying it, especially after upgrading.
 
 ```sh
-./work/lt clean
 ./work/lt clean --dry-run
+./work/lt clean
 ```
+
+Cleanup checks for destination conflicts before applying retention, then
+moves surviving regular tickets into the configured layout in ID order.
+The default groups tickets by project, including preserved history. Set
+`groupTicketsByProject` to `false` to flatten them. Preview performs the
+same planning without changing files. Moves preserve document names and
+contents. Project files and archived tickets do not participate in layout
+migration. Links in other documents may need manual updates.
 
 Default commands hide done and cancelled tickets and closed projects regardless
 of physical retention. `--all`, status filters, and archive-aware commands expose

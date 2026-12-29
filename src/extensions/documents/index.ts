@@ -11,3 +11,4 @@ export { isPortableDirectoryName, markdownFilename } from './filename.ts';
 export { commitDocument, DocumentPathError, DocumentWriteError, readDocumentForUpdate, resolveDocumentDestination } from './mutations.ts';
 export { documentTitleHeading, normalizeDocumentTitle, replaceDocumentTitleHeading } from './title.ts';
 export { archiveDocument, assertArchiveDestinationAvailable, deleteDocument } from './mutations.ts';
+export { moveDocument } from './move.ts';

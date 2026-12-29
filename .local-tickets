@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "directory": "work",
+  "groupTicketsByProject": true,
   "retention": {
     "tickets": {
       "strategy": "preserve"

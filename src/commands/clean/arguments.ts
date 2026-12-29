@@ -3,7 +3,7 @@ import type { CommandOptionArguments, CommandOptions } from '../options.ts';
 
 /** Options accepted by clean. */
 export const cleanOptions = {
-  'dry-run': { type: 'boolean', help: 'Preview retention without changing files' },
+  'dry-run': { type: 'boolean', help: 'Preview retention and ticket moves without changing files' },
 } as const satisfies CommandOptions;
 
 /** Parse cleanup arguments before loading the workspace. */

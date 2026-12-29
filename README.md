@@ -205,10 +205,19 @@ Set `"groupTicketsByProject": false` in `.local-tickets` to write new tickets
 directly under `work/tickets/`. This also lets teams keep using the flat layout
 while upgrading older CLI installations that cannot read project folders.
 
-Both layouts can coexist. Changing the setting only affects new tickets.
-To group existing tickets, move each file into the folder matching its
-`project` metadata and run `./work/lt validate`. Before downgrading to a
-flat-only CLI, move nested tickets back to the tickets root and validate again.
+Both layouts can coexist. Changing the setting controls where new tickets
+go. To move existing tickets, set the desired layout, then run these commands
+from the repository root.
+
+```sh
+./work/lt clean --dry-run
+./work/lt clean
+./work/lt validate
+```
+
+Review the preview before applying it. **Cleanup also applies pending archives
+and deletions.** To downgrade to a flat-only CLI, set `groupTicketsByProject`
+to `false` and complete these steps with the newer CLI first.
 
 The CLI reads one level of directories whose names exactly match known
 project IDs, including closed and archived projects. Use real directories
@@ -470,11 +479,24 @@ defaults to `{"strategy":"preserve"}`. Retention runs after `ticket done`,
   and requires ticket delete retention whenever tickets are present.
 
 Use `validate` to see pending retention, including after manual status edits.
-Run `clean --dry-run` to preview cleanup, or `clean` to apply it. Blocked
-retention is reported with the IDs involved. An operational failure exits
-with status 1. A lifecycle status may already be committed, and earlier
-cleanup actions may have succeeded. Resolve the reported failure and rerun
-`clean`. Run workspace writes and manual edits one at a time.
+`validate` accepts mixed layouts. Use `clean --dry-run` to preview pending
+retention and file moves together. It checks for conflicts without creating
+directories. For example, two tickets named `draft.md` in different folders
+cannot both move to the tickets root. Rename one file and preview again.
+
+`clean` applies retention first, then moves remaining regular tickets to the
+configured layout in ticket ID order. This includes preserved history and
+tickets whose deletion is blocked. The CLI reports blockers by ID. Layout
+moves preserve filenames, contents and permissions. Empty folders remain.
+The CLI does not update links to moved files. Repeat cleanup to check that
+there is no work left.
+
+Run workspace writes and manual edits one at a time. An operational failure
+exits with status 1. Earlier actions may have succeeded. Resolve the reported
+failure and rerun `clean`. Layout moves use hard links on the same filesystem.
+If interrupted between linking the new path and removing the old one, inspect
+both paths in the duplicate ID error. Confirm the documents are identical
+before removing the extra link, then validate and retry.
 
 ## JSON output and exit status
 
@@ -533,6 +555,12 @@ target release for migrations. Install the new archive over the old version
 or update and rebuild the embedded checkout. Check `./work/lt version` and
 `./work/lt validate`. Review generated file conflicts before rerunning
 `init` with any replacement flags. Version 0.1.0 reads schema version 1.
+
+**Existing workspaces and scripts** should preview `clean --dry-run` before
+the first cleanup after upgrading. With `groupTicketsByProject` omitted,
+`clean` now groups flat tickets even when both retention policies are
+`preserve`. Check documentation links and scripts that reference ticket paths.
+Set `groupTicketsByProject` to `false` to keep the flat layout.
 
 ## Development commands
 

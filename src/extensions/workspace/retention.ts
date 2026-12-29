@@ -12,12 +12,6 @@ export interface PendingRetention {
   readonly blockedBy?: readonly string[];
 }
 
-/** Actions completed or simulated by cleanup, followed by the work still blocked. */
-export interface CleanupResult {
-  readonly actions: readonly PendingRetention[];
-  readonly pending: readonly PendingRetention[];
-}
-
 /** Find pending retention in entity and ID order without changing the workspace. */
 export function listPendingRetention(context: ProjectContext, workspace: Workspace): readonly PendingRetention[] {
   const pending: PendingRetention[] = [];
@@ -62,29 +56,4 @@ export function retainEntity(
   if (action && !action.blockedBy) runRetentionAction(context, workspace, action, false);
 
   return action;
-}
-
-/** Reconcile actionable retention to a fixed point, optionally simulating every change in memory. */
-export function cleanWorkspace(context: ProjectContext, dryRun: boolean): CleanupResult {
-  let workspace = loadWorkspaceFromContext(context);
-  const actions: PendingRetention[] = [];
-  const previewed = { ticket: new Set<string>(), project: new Set<string>() };
-  while (true) {
-    const pending = listPendingRetention(context, workspace).filter(item => !previewed[item.entity].has(item.id));
-    const actionable = pending.filter(item => item.blockedBy === undefined);
-    const action = actionable.find(item => item.entity === 'ticket'
-      && workspace.graph.byId.get(item.id)?.status === TicketStatus.done
-      && item.strategy === RetentionStrategy.delete) ?? actionable[0];
-    if (!action) return { actions, pending };
-
-    const graph = runRetentionAction(context, workspace, action, dryRun);
-    actions.push(action);
-    if (dryRun) {
-      // Only ticket deletion changes which future actions are blocked.
-      previewed[action.entity].add(action.id);
-      workspace = { ...workspace, graph };
-    } else {
-      workspace = loadWorkspaceFromContext(context);
-    }
-  }
 }

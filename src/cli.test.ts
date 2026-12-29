@@ -1228,6 +1228,116 @@ describe('project lifecycle commands', () => {
   });
 });
 
+describe('ticket layout cleanup', () => {
+  test('previews, groups and flattens mixed layouts without rewriting documents', () => {
+    const root = makeMutationWorkspace();
+    writeProject(root, 'core');
+    writeProject(root, 'lab');
+    writeTicket(root, 'lab', 'Z', { blockedBy: ['A'] }, '\r\n\r\n# Custom\r\n');
+    writeTicket(root, 'core', 'A', { status: 'done' });
+    writeTicket(root, 'core', 'B');
+    const work = join(root, 'tracking');
+    renameSync(join(root, 'work'), work);
+    const tickets = join(work, 'tickets');
+    const config = join(root, '.local-tickets');
+    const settings = { schemaVersion: 1, directory: 'tracking' };
+    writeFileSync(config, JSON.stringify(settings));
+    const run = (...args: string[]) => execFileSync(execPath, [entry, ...args], { cwd: root, encoding: 'utf8' });
+    const flat = join(tickets, 'draft.md');
+    const grouped = join(tickets, 'lab', 'draft.md');
+    renameSync(join(tickets, 'Z.md'), flat);
+    mkdirSync(join(tickets, 'core'));
+    renameSync(join(tickets, 'B.md'), join(tickets, 'core', 'B.md'));
+    mkdirSync(join(tickets, 'notes'));
+    writeFileSync(join(tickets, 'notes', 'ignored.md'), 'keep');
+    writeFileSync(join(tickets, '.gitkeep'), '');
+    chmodSync(flat, 0o640);
+    const snapshot = (path: string) => {
+      const { mode, mtimeMs } = statSync(path);
+      return { mode, mtimeMs, bytes: readFileSync(path) };
+    };
+    const original = snapshot(flat);
+    const entries = readdirSync(tickets, { recursive: true });
+    const summary = run('ticket', 'show', 'Z', '--json');
+    run('validate');
+    expect(run('clean', '--dry-run')).toBe(
+      'Would move ticket "A" from "tickets/A.md" to "tickets/core/A.md".\n'
+      + 'Would move ticket "Z" from "tickets/draft.md" to "tickets/lab/draft.md".\n',
+    );
+    expect(readdirSync(tickets, { recursive: true })).toEqual(entries);
+    expect(snapshot(flat)).toEqual(original);
+    writeFileSync(config, JSON.stringify({ ...settings, groupTicketsByProject: true }));
+    const apply = () => {
+      const preview = run('clean', '--dry-run');
+      expect(run('clean')).toBe(preview.replaceAll('Would move', 'Moved'));
+      expect(run('clean')).toBe('No pending cleanup.\n');
+      expect(run('ticket', 'show', 'Z', '--json')).toBe(summary);
+    };
+    apply();
+    expect(snapshot(grouped)).toEqual(original);
+    expect(existsSync(flat)).toBe(false);
+
+    writeFileSync(config, JSON.stringify({ ...settings, groupTicketsByProject: false }));
+    apply();
+    expect(snapshot(flat)).toEqual(original);
+    expect(readdirSync(join(tickets, 'lab'))).toEqual([]);
+    expect(readdirSync(join(tickets, 'core'))).toEqual([]);
+    expect(readFileSync(join(tickets, 'notes', 'ignored.md'), 'utf8')).toBe('keep');
+    expect(existsSync(join(tickets, '.gitkeep'))).toBe(true);
+    run('edit-title', 'ticket', 'Z', 'New title');
+    expect(readFileSync(flat, 'utf8')).toContain('# New title');
+  }, 15000);
+
+  test('checks colliding names before deletion and moves rewritten dependents into vacated paths', () => {
+    const root = makeMutationWorkspace();
+    const tickets = join(root, 'work', 'tickets');
+    writeFileSync(join(root, '.local-tickets'), JSON.stringify({
+      schemaVersion: 1, directory: 'work', groupTicketsByProject: false, retention: { tickets: { strategy: 'delete' } },
+    }));
+    writeProject(root, 'core');
+    writeProject(root, 'lab');
+    writeTicket(root, 'core', 'DONE', { status: 'done' });
+    for (const [project, id] of [['core', 'A'], ['lab', 'B']] as const) {
+      mkdirSync(join(tickets, project));
+      writeTicket(root, project, id, { blockedBy: ['DONE'] });
+      renameSync(join(tickets, id + '.md'), join(tickets, project, 'DONE.md'));
+    }
+
+    for (const args of [['clean', '--dry-run'], ['clean']]) {
+      const result = runCli(args, root);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('Tickets "A" and "B" both target');
+      expect(existsSync(join(tickets, 'DONE.md'))).toBe(true);
+    }
+    renameSync(join(tickets, 'lab', 'DONE.md'), join(tickets, 'lab', 'custom.md'));
+    const preview = runCli(['clean', '--dry-run'], root);
+    expect(preview.stdout).toContain('Would delete ticket "DONE".\nWould move ticket "A"');
+    expect(runCli(['clean'], root).stdout).toBe(preview.stdout.replace('Would delete', 'Deleted').replaceAll('Would move', 'Moved'));
+    const document = readFileSync(join(tickets, 'DONE.md'), 'utf8');
+    expect(parseDocumentMetadata(document, 'local-tickets').metadata).toMatchObject({ id: 'A', blockedBy: [] });
+    expect(runCli(['validate'], root).status).toBe(0);
+  });
+
+  test('rejects a target occupied by a stationary ticket, directory or dangling link', () => {
+    const root = makeMutationWorkspace();
+    writeProject(root, 'core');
+    writeTicket(root, 'core', 'A');
+    writeTicket(root, 'core', 'B');
+    const tickets = join(root, 'work', 'tickets');
+    const target = join(tickets, 'core', 'A.md');
+    mkdirSync(join(tickets, 'core'));
+    renameSync(join(tickets, 'B.md'), target);
+    expect(runCli(['clean'], root).stderr).toContain('already occupied by ticket "B"');
+    rmSync(target);
+    mkdirSync(target);
+    expect(runCli(['clean', '--dry-run'], root).stderr).toContain('already occupied');
+    rmSync(target, { recursive: true });
+    symlinkSync(join(root, 'missing'), target);
+    expect(runCli(['clean'], root).stderr).toContain('already occupied');
+    expect(existsSync(join(tickets, 'A.md'))).toBe(true);
+  });
+});
+
 describe('retention commands', () => {
   test('registers clean and rejects positional arguments before discovery', () => {
     expect(runCli(['clean', '--help'], directory).stdout).toContain('Usage: local-tickets clean [--dry-run]');
@@ -1270,7 +1380,11 @@ describe('retention commands', () => {
     expect(runCli(['project', 'list', '--closed'], root).stdout.includes('core')).toBe(projects !== 'delete');
     expect(existsSync(join(work, 'projects', 'core.md'))).toBe(projects === 'preserve');
     expect(existsSync(join(work, 'archive/projects', 'core.md'))).toBe(projects === 'archive');
-    expect(runCli(['clean'], root).stdout).toBe('No pending retention.\n');
+    const result = runCli(['clean'], root);
+    expect(result.status).toBe(0);
+    expect(existsSync(join(work, 'tickets', 'core', 'CORE-1.md'))).toBe(tickets === 'preserve');
+    expect(existsSync(join(work, 'tickets', 'lab', 'LAB-1.md'))).toBe(true);
+    expect(runCli(['clean'], root).stdout).toBe('No pending cleanup.\n');
   });
 
   test.each(['preserve', 'archive'])('refuses project deletion configurations with %s tickets', strategy => {
@@ -1308,9 +1422,10 @@ describe('retention commands', () => {
     expect(runCli(['clean'], root).stdout).toContain('referenced by tickets "C"');
     const blocked = runCli(['ticket', 'show', 'C', '--json'], root);
     expect(JSON.parse(blocked.stdout)).toMatchObject({ readiness: { state: 'blocked', unsatisfiedDependencies: ['B'] } });
-    writeTicket(root, 'lab', 'C', { status: 'done', blockedBy: ['B'] });
+    const dependent = join(root, 'work', 'tickets', 'lab', 'C.md');
+    writeFileSync(dependent, readFileSync(dependent, 'utf8').replace('"status":"open"', '"status":"done"'));
 
-    const paths = ['tickets/A.md', 'tickets/B.md', 'tickets/C.md', 'projects/core.md'].map(path => join(root, 'work', path));
+    const paths = ['tickets/core/A.md', 'tickets/core/B.md', 'tickets/lab/C.md', 'projects/core.md'].map(path => join(root, 'work', path));
     const before = paths.map(path => readFileSync(path));
     expect(runCli(['clean', '--dry-run'], root).stdout).toBe(
       'Would delete ticket "C".\nWould delete ticket "B".\nWould delete ticket "A".\nWould delete project "core".\n',
@@ -1320,7 +1435,7 @@ describe('retention commands', () => {
       'Deleted ticket "C".\nDeleted ticket "B".\nDeleted ticket "A".\nDeleted project "core".\n',
     );
     expect(paths.some(existsSync)).toBe(false);
-    expect(runCli(['clean'], root).stdout).toBe('No pending retention.\n');
+    expect(runCli(['clean'], root).stdout).toBe('No pending cleanup.\n');
   });
 
   test.each(['', 'core'])('previews archive work and retries a collision under tickets/%s', folder => {

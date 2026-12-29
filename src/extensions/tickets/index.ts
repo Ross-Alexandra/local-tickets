@@ -8,3 +8,4 @@ export type { ProjectTicket, Ticket } from './types.ts';
 export { buildTicketGraph, getReadyTickets } from './graph.ts';
 export type { TicketGraph, TicketReadiness } from './types.ts';
 export type { NewTicket, TicketChanges, TicketContent, TicketMutation } from './types.ts';
+export { applyTicketMove, planTicketMoves, type TicketMove } from './layout.ts';

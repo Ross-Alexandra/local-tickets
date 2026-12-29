@@ -2,5 +2,6 @@ export { transitionWorkspaceProject, transitionWorkspaceTicket } from './lifecyc
 export { createProject, editProjectTitle } from './project-mutations.ts';
 export { loadWorkspace, loadWorkspaceFromContext } from './store.ts';
 export type { Workspace } from './store.ts';
-export { cleanWorkspace, listPendingRetention } from './retention.ts';
-export type { CleanupResult, PendingRetention } from './retention.ts';
+export { listPendingRetention } from './retention.ts';
+export type { PendingRetention } from './retention.ts';
+export { cleanWorkspace, type CleanupResult } from './cleanup.ts';
