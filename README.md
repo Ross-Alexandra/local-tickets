@@ -1,9 +1,19 @@
 # Local Tickets
 
 Local Tickets is a repository-local CLI for tracking work in Markdown files.
-See [the RFC](rfc.md) for the design, [the CLI architecture](ARCHITECTURE.md)
-for source layout and command registration, and [the backlog](work/README.md)
+See [the RFC](https://github.com/Ross-Alexandra/local-tickets/blob/main/rfc.md) for the design, [the CLI architecture](https://github.com/Ross-Alexandra/local-tickets/blob/main/ARCHITECTURE.md)
+for source layout and command registration, and [the backlog](https://github.com/Ross-Alexandra/local-tickets/blob/main/work/README.md)
 for implementation work.
+
+## Install a release archive
+
+Use Node.js 22 or a newer supported LTS release. From the directory containing
+the archive, install the executable on PATH and check its version.
+
+```sh
+npm install --global ./local-tickets-0.1.0.tgz
+local-tickets version
+```
 
 ## Run the CLI from a checkout
 
@@ -14,23 +24,28 @@ npm ci
 npm run build
 node dist/cli.js --help
 node dist/cli.js version
+./work/lt validate
 ```
 
 On Unix-like systems, you can also run `./dist/cli.js` directly. To see TypeScript
 locations in stack traces, run the CLI with `node --enable-source-maps dist/cli.js`.
 
-See [Code quality](CODE_QUALITY.md) for exported API documentation and CLI
+See [Code quality](https://github.com/Ross-Alexandra/local-tickets/blob/main/CODE_QUALITY.md) for exported API documentation and CLI
 conventions.
 
 ## Initialize a repository
 
-With `local-tickets` on PATH, run these commands in a Git worktree.
+With `local-tickets` on PATH, run these commands in a fresh Git worktree.
 
 ```sh
 local-tickets init
 ./work/lt validate
 ./work/lt ticket add "First task"
 ./work/lt ticket list --ready
+./work/lt ticket next
+./work/lt ticket start MAIN-0001
+./work/lt ticket done MAIN-0001
+./work/lt validate
 ```
 
 `init` creates `.local-tickets`, the workspace guides, an executable POSIX
@@ -124,14 +139,93 @@ node tools/local-tickets/dist/cli.js --root . init --embedded tools/local-ticket
 The launcher path stays the same. Tickets, projects, and configuration
 need no migration. Switching leaves any previous checkout in place.
 
+## Configuration and Markdown files
+
+The root `.local-tickets` file contains JSON. Supply `schemaVersion` and
+`directory` when writing it by hand. The directory must resolve to a direct
+child of the repository root. The two retention policies are optional.
+
+```json
+{
+  "schemaVersion": 1,
+  "directory": "work",
+  "retention": {
+    "tickets": { "strategy": "preserve" },
+    "projects": { "strategy": "preserve" }
+  }
+}
+```
+
+Each document begins with an HTML comment containing a marker line and a
+JSON object. Use the ID as the filename stem. The CLI reads the JSON title,
+so update the heading too when renaming by hand. Keep timestamps in ISO 8601
+format with a timezone. Run `./work/lt validate` after manual changes.
+
+For example, `work/projects/main.md` describes the project and how to
+recognize completion.
+
+```markdown
+<!-- local-tickets-project
+{
+  "id": "main",
+  "title": "First release",
+  "status": "active",
+  "identifiers": { "strategy": "sequential", "prefix": "MAIN", "padding": 4 },
+  "createdAt": "2026-12-20T12:00:00Z"
+}
+-->
+
+# First release
+
+## Completion criteria
+
+- Users can save a draft and open it again.
+```
+
+Optional project fields include `default` (boolean) and `priorityAdjustment`
+(integer, default 0). At most one project may declare itself the default.
+Closed projects require a `closedAt` timestamp. Each project needs an
+`identifiers` object. Its defaults are sequential numbering, prefix `LT`
+and four digits of padding. The creation commands set the prefix from the
+project ID unless overridden. For random IDs, replace the object with
+`{"strategy":"numeric","prefix":"MAIN","length":6}` or use
+`alphanumeric` for Crockford base32. Both use six characters by default.
+Use positive integers for padding and length. Changing generation settings
+leaves existing IDs intact.
+
+A ticket such as `work/tickets/MAIN-0001.md` names its project explicitly.
+Every field shown is required. List blocker IDs in `blockedBy`, including
+those in other projects. Keep the work description and acceptance criteria
+in the Markdown body.
+
+```markdown
+<!-- local-tickets
+{
+  "id": "MAIN-0001",
+  "title": "Save a draft",
+  "project": "main",
+  "status": "open",
+  "priority": 2,
+  "blockedBy": [],
+  "createdAt": "2026-12-20T12:01:00Z"
+}
+-->
+
+# Save a draft
+
+## Acceptance criteria
+
+- Closing and reopening the editor restores the draft.
+```
+
 ## Validate and read tickets
 
 ```sh
-node dist/cli.js validate
-node dist/cli.js ticket --help
-node dist/cli.js ticket show TICKET-0003
-node dist/cli.js ticket list --ready --status open
-node dist/cli.js ticket next --project tickets --json
+./work/lt validate
+./work/lt ticket --help
+./work/lt ticket show TICKET-0003
+./work/lt ticket list --ready --status open
+./work/lt ticket next --project tickets --json
 ```
 
 The CLI discovers the workspace from the current directory. Pass
@@ -155,11 +249,11 @@ dependencies are all done qualify for `ticket next`.
 ### View ticket dependencies
 
 ```sh
-node dist/cli.js ticket graph
-node dist/cli.js ticket graph --format terminal
-node dist/cli.js ticket graph --format ascii
-node dist/cli.js ticket graph --format mermaid
-node dist/cli.js ticket graph --format json
+./work/lt ticket graph
+./work/lt ticket graph --format terminal
+./work/lt ticket graph --format ascii
+./work/lt ticket graph --format mermaid
+./work/lt ticket graph --format json
 ```
 
 `ticket graph` includes every ticket in the validated workspace, including
@@ -208,14 +302,14 @@ preserves the original title.
 ## Create and update tickets
 
 ```sh
-node dist/cli.js ticket add "Add document autosave" --project core --priority 1
-node dist/cli.js ticket start CORE-0001
-node dist/cli.js ticket done CORE-0001
-node dist/cli.js ticket reopen CORE-0001
-node dist/cli.js ticket cancel CORE-0001
-node dist/cli.js ticket priority CORE-0002 1
-node dist/cli.js ticket block CORE-0002 --on LAB-0001
-node dist/cli.js ticket unblock CORE-0002 --from LAB-0001
+./work/lt ticket add "Add document autosave" --project core --priority 1
+./work/lt ticket start CORE-0001
+./work/lt ticket done CORE-0001
+./work/lt ticket reopen CORE-0001
+./work/lt ticket cancel CORE-0001
+./work/lt ticket priority CORE-0002 1
+./work/lt ticket block CORE-0002 --on LAB-0001
+./work/lt ticket unblock CORE-0002 --from LAB-0001
 ```
 
 `ticket add` creates an open ticket with an acceptance-criteria template and a
@@ -248,12 +342,12 @@ validate the full dependency graph and report the updated ticket's readiness.
 ## Create and manage projects
 
 ```sh
-node dist/cli.js project add core --title "Core implementation" --prefix CORE
-node dist/cli.js project show core
-node dist/cli.js project list --planned
-node dist/cli.js project start core
-node dist/cli.js project close core
-node dist/cli.js project reopen core
+./work/lt project add core --title "Core implementation" --prefix CORE
+./work/lt project show core
+./work/lt project list --planned
+./work/lt project start core
+./work/lt project close core
+./work/lt project reopen core
 ```
 
 `project add <id>` creates a planned project. If omitted, `--title` uses the
@@ -346,6 +440,26 @@ Successful commands exit with status `0`, including an empty list. A
 invalid workspaces, and unknown ticket or project IDs exit with status `1`
 and write a diagnostic to stderr.
 
+## Packaging and upgrades
+
+From a checkout with development dependencies installed, run `npm pack`.
+The prepack step builds a fresh `dist/` with JavaScript, source maps and
+initialization templates. Install the resulting archive with npm as shown
+above. The installed CLI needs only Node.js. The generated launcher uses a
+POSIX shell. The package declares `SUL-1.0` and includes the canonical
+[license](LICENSE.md).
+
+Versions follow Semantic Versioning. During 0.x development, minor releases
+may break compatibility and patches preserve it. Starting with 1.0, breaking
+changes to commands, JSON output or workspace formats require a major release,
+backward-compatible features a minor release and fixes a patch release.
+
+Before upgrading, commit the workspace and configuration and review the
+target release for migrations. Install the new archive over the old version
+or update and rebuild the embedded checkout. Check `./work/lt version` and
+`./work/lt validate`. Review generated file conflicts before rerunning
+`init` with any replacement flags. Version 0.1.0 reads schema version 1.
+
 ## Development commands
 
 | Command | Purpose |
@@ -357,7 +471,9 @@ and write a diagnostic to stderr.
 | `npm test` | Run Jest, including a smoke test of the compiled CLI. |
 | `npm run test:watch` | Run Jest in watch mode. |
 | `npm run coverage` | Print coverage and write reports to `coverage/`. |
-| `npm run ci` | Run type-checking, linting, tests, and the build. |
+| `npm run test:package` | Build, inspect and install a temporary tarball offline, then exercise the installed CLI. |
+| `npm run ci` | Type-check, lint, run all tests including package verification, and validate the repository backlog. |
 
+Verification requires Git, tar and a POSIX shell. See the [RFC acceptance checklist](https://github.com/Ross-Alexandra/local-tickets/blob/main/ACCEPTANCE.md).
 The test scripts configure Node's VM modules for Jest automatically. Tests
 can run before the build.

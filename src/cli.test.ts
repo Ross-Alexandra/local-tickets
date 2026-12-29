@@ -54,6 +54,68 @@ test('the emitted CLI maps an unexpected failure to TypeScript', () => {
   }
 });
 
+describe('release acceptance through the generated launcher', () => {
+  test.each(['empty repository', 'repository backlog'])('runs the workflow in a disposable %s', source => {
+    const root = mkdtempSync(join(directory, 'acceptance-'));
+    const work = join(root, 'work');
+    symlinkSync(join(directory, 'dist'), join(root, 'dist'), 'dir');
+    if (source === 'repository backlog') {
+      cpSync(join(repo, 'work'), work, { recursive: true });
+      copyFileSync(join(repo, '.local-tickets'), join(root, '.local-tickets'));
+    }
+
+    const init = runCli(['--root', root, 'init', '--embedded', '.'], root);
+    expect(init).toMatchObject({ status: 0, stderr: '' });
+    expect(init.stdout).toContain(source === 'repository backlog' ? 'Workspace is up to date.' : 'Initialized workspace.');
+
+    const run = (...args: string[]) => execFileSync('./work/lt', args, { cwd: root, encoding: 'utf8' });
+    const json = (...args: string[]): unknown => JSON.parse(run(...args, '--json'));
+    expect(json('validate')).toMatchObject({ valid: true, pendingRetention: [] });
+    expect(json('ticket', 'add', 'Consumer', '--id', 'ACCEPT-CONSUMER')).toMatchObject({
+      project: source === 'repository backlog' ? 'tickets' : 'main',
+    });
+
+    expect(json('project', 'add', 'acceptance')).toMatchObject({ status: 'planned' });
+    expect(json('project', 'start', 'acceptance')).toMatchObject({ status: 'active' });
+    const id = 'ACCEPTANCE-0001';
+    expect(json('ticket', 'add', 'Prerequisite', '--project', 'acceptance')).toMatchObject({ id });
+    run('ticket', 'block', 'ACCEPT-CONSUMER', '--on', id);
+    expect(json('ticket', 'next', '--project', 'acceptance')).toMatchObject({ id });
+    expect(json('ticket', 'list', '--blocked', '--status', 'open')).toContainEqual(
+      expect.objectContaining({ id: 'ACCEPT-CONSUMER', blockedBy: [id] }),
+    );
+    for (const format of ['terminal', 'ascii', 'mermaid']) {
+      expect(run('ticket', 'graph', '--format', format)).toContain(id);
+    }
+    const graph: unknown = JSON.parse(run('ticket', 'graph', '--format', 'json'));
+    expect(graph).toMatchObject({ edges: expect.arrayContaining([{ from: id, to: 'ACCEPT-CONSUMER' }]) });
+
+    run('ticket', 'start', id);
+    run('ticket', 'done', id);
+    expect(json('ticket', 'list', '--ready')).toContainEqual(expect.objectContaining({ id: 'ACCEPT-CONSUMER' }));
+    run('project', 'close', 'acceptance');
+    expect(json('project', 'list')).not.toContainEqual(expect.objectContaining({ id: 'acceptance' }));
+    expect(json('project', 'reopen', 'acceptance')).toMatchObject({ status: 'active' });
+
+    configureRetention(root, { tickets: { strategy: 'delete' }, projects: { strategy: 'archive' } });
+    run('clean');
+    expect(json('ticket', 'show', 'ACCEPT-CONSUMER')).toMatchObject({ blockedBy: [] });
+    run('project', 'close', 'acceptance');
+    expect(json('project', 'show', 'acceptance')).toMatchObject({ archived: true, status: 'closed' });
+    expect(json('validate')).toMatchObject({ valid: true, pendingRetention: [] });
+  }, 30_000);
+
+  test('allocates independent numeric and alphanumeric IDs through the CLI', () => {
+    const root = makeMutationWorkspace();
+    writeProject(root, 'numbers', { identifiers: { prefix: 'NUM', strategy: 'numeric', length: 5 } });
+    writeProject(root, 'codes', { identifiers: { prefix: 'CODE', strategy: 'alphanumeric', length: 7 } });
+
+    const add = (project: string) => runCli(['ticket', 'add', 'Example', '--project', project], root);
+    expect(add('numbers').stdout).toMatch(/^NUM-[0-9]{5} /u);
+    expect(add('codes').stdout).toMatch(/^CODE-[0-9A-HJKMNP-TV-Z]{7} /u);
+  });
+});
+
 describe('read-only workspace commands', () => {
   const body = '\n\n# Body heading\n\nKeep the Markdown **as written**.\n';
   let root: string;

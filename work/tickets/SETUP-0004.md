@@ -3,9 +3,13 @@
   "id": "SETUP-0004",
   "title": "Complete release hardening and RFC acceptance",
   "project": "setup",
-  "status": "open",
+  "status": "done",
   "priority": 2,
-  "blockedBy": ["TICKET-0007", "PROJECT-0004", "SETUP-0003"],
+  "blockedBy": [
+    "TICKET-0007",
+    "PROJECT-0004",
+    "SETUP-0003"
+  ],
   "createdAt": "2026-12-20T20:00:12Z"
 }
 -->

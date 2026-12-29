@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+directory=${0%/*}
+if [ "$directory" = "$0" ]; then directory=.; fi
+root=$(CDPATH= cd -P "$directory/.." && pwd -P) || exit 1
+# Embedded checkout: .
+cli="$root"/./dist/cli.js
+if [ ! -f "$cli" ] || [ ! -r "$cli" ]; then
+  echo "lt: cannot read $cli. Build the embedded checkout with npm run build." >&2
+  exit 127
+fi
+exec node "$cli" --root "$root" "$@"

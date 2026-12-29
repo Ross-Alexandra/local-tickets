@@ -1,7 +1,6 @@
 {
   "name": "local-tickets",
   "version": "0.1.0",
-  "private": true,
   "description": "Repository-local work tracking",
   "license": "SUL-1.0",
   "type": "module",
@@ -19,7 +18,10 @@
     "test": "node --test scripts/eslint/extension-imports.test.mjs && node scripts/test.mjs",
     "test:watch": "node scripts/test.mjs --watch",
     "coverage": "node scripts/test.mjs --coverage",
-    "ci": "npm run typecheck && npm run lint && npm run test && npm run build"
+    "ci": "npm run typecheck && npm run lint && npm test && npm run test:package && ./work/lt validate",
+    "prebuild": "node --input-type=module -e \"import { rmSync } from 'node:fs'; rmSync('dist', { recursive: true, force: true })\"",
+    "prepack": "npm run build",
+    "test:package": "node scripts/test-package.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -32,5 +34,14 @@
     "ts-jest": "29.4.15",
     "typescript": "5.9.3",
     "typescript-eslint": "8.77.0"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ross-Alexandra/local-tickets.git"
+  },
+  "files": [
+    "dist/",
+    "LICENSE.md",
+    "README.md"
+  ]
 }
