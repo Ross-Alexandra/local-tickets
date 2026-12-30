@@ -6,6 +6,9 @@
 - Default workspace: `<project-root>/work`
 - Primary command: `<project-root>/work/lt`
 
+See [GitHub releases and version-pinned npx launchers](rfcs/0001-npx-releases.md)
+for the proposed release and upgrade workflow.
+
 ## 1. Summary
 
 Local Tickets is a lightweight, repository-local work tracker.
